@@ -1,0 +1,33 @@
+{
+  "name": "design-first",
+  "description": "Challenge an idea and save a brief, turn notes or a brief into a sourced specification, or investigate the current project and hand off a checked plan with tasks. Each skill runs independently and stops before implementation.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Ilya"
+  },
+  "repository": "https://github.com/ms-ilya/imaslou-agent-kit",
+  "license": "MIT",
+  "keywords": [
+    "interview",
+    "discovery",
+    "brief",
+    "spec",
+    "planning",
+    "requirements",
+    "intake",
+    "adr",
+    "glossary",
+    "tasks",
+    "implementation-plan",
+    "swift",
+    "ios"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Design First",
+    "shortDescription": "Interview, specify or plan a feature in one installation",
+    "longDescription": "Challenge an idea and save a brief, turn notes or a brief into a sourced specification, or investigate the current project and hand off a checked plan with tasks. Each skill runs independently and stops before implementation.",
+    "developerName": "Ilya Maslau",
+    "category": "Productivity"
+  }
+}

@@ -19,7 +19,7 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INPUTS = (ROOT / "docs/runtime.md", ROOT / "plugins/feature-spec/agents/fact-finder.md")
+INPUTS = (ROOT / "docs/runtime.md", ROOT / "plugins/design-first/agents/fact-finder.md")
 FIXTURE = "feature_enabled = true\nretry_limit = 3\n"
 
 

@@ -1,14 +1,8 @@
-# Humanizer 2.0.0
+# Humanizer
 
-**Prepared update candidate.** Both host manifests specify version **2.0.0**. Offline checks cover workflow mechanics and packaging. Human writing quality and reliable reviewer decisions remain unvalidated. See [production readiness](../../docs/humanizer-validation/README.md) for current checks and release limitations.
-
-Packaged for **Claude Code and Codex**. The marketplace installation commands below are reference instructions; preparing this checkout does not publish, install or promote the candidate.
-
-## 2.0.0 update summary
-
-- Full rewrites retain the original, a compact brief, protected byte ranges and actual review reports, with bounded revisions and export integrity checks.
-- Russian guidance and examples preserve agency, modality, conditions and attribution while allowing natural phrasing and sentence regrouping.
-- The writer, judge role and Russian guide use one shared contextual fidelity standard. The effect of the latest clarification on reviewer consistency remains unvalidated.
+Rewrite or audit English and Russian prose in Claude Code and Codex.
+Check the result against the source before publishing. Human writing quality
+and reviewer consistency remain unverified.
 
 ## Installation and invocation
 
@@ -26,12 +20,12 @@ codex plugin marketplace add ms-ilya/imaslou-agent-kit
 codex plugin add humanizer@imaslou-agent-kit
 ```
 
-Start a new session after installation. Invoke `/humanizer:humanizer` in
-Claude Code or `$humanizer` in Codex. The slash examples below use Claude
-Code syntax; Codex uses `$<skill-name>` with the same input and flags. Natural
+Start a new session after installation. In Claude Code, use
+`/humanizer:humanizer`. In Codex, select `$humanizer` in the picker or type
+`$humanizer:humanizer` in your prompt. For the skill examples below, replace
+the leading `/` with `$` in Codex and keep the same input and flags. Natural
 language triggers apply only to skills that allow automatic invocation.
-See the [kit installation guide](../../README.md#installation) and the bundled
-[runtime conventions](references/runtime.md) for tool and subagent differences.
+See the bundled [runtime conventions](references/runtime.md) for tool and subagent differences.
 
 Model selection follows your host configuration, including subagent defaults.
 The plugin supplies no model override; workers normally inherit the active
@@ -141,24 +135,12 @@ A complete self-review rejected only for layout can receive one format-only repa
 | [Reader review](skills/humanizer/references/reader-review.md) | Conditional standalone context, section entry points, list logic, navigation and source-bound meaning |
 | [Evidence and limits](skills/humanizer/references/evidence.md) | Limits of editorial, detector and watermark claims |
 
-## Local contracts and offline checks
+## Local files and verification
 
-Version 2.0.0 uses plan schema 2, keeper state 3 and judge-packet schema 2. The keeper rejects older active state and changed package resources. Preserve previous run artifacts; continue under their original contract when available, otherwise retain the original text. Updating must not reset attempt budgets. See the [schemas and commands](skills/humanizer/references/stages.md) and [review contract](skills/humanizer/references/verification.md).
+The keeper checks its saved state and package resources before resuming.
+If they differ, preserve the original text, run artifacts and attempt counts.
+Resume only with matching resources. See the [schemas and commands](skills/humanizer/references/stages.md) and [review contract](skills/humanizer/references/verification.md).
 
 The read-only `stages.py index --text <file> --prefix u` helper reports physical block ranges and the largest block. It preserves UTF-8 bytes, BOM and line endings, assigns no meaning/scope, and makes no model calls. `--prefix c` supplies post-draft offsets. A judge packet contains the complete original/candidate, brief, anchors and required role/verification guidance, plus Russian guidance when applicable. It omits writer reports, uncertainty objections, scores, candidate source mappings and the larger preservation/pattern references.
 
 The read-only structure profiler describes English/Russian running prose separately from markup, lists and code. Unicode inspection emits bounded diagnostic examples by default; full scalar inventory is optional. Neither helper measures authorship or statistical watermarks. Resource hashes and observed/unknown runtime metadata explain which plugin/configuration produced a run.
-
-Run offline checks from the repository root:
-
-```sh
-python3 -B -m unittest discover -s scripts -p 'test_humanizer_*.py'
-python3 -B -m unittest discover -s scripts -p 'test_packaging.py'
-python3 -B scripts/check_compatibility.py
-```
-
-These checks exercise deterministic invariants and packaging, not model-generated writing quality or detector performance. They make no online calls and install no model or dependency.
-
-The [readiness summary](../../docs/humanizer-validation/README.md) records current verification and remaining release limitations. Maintainers should change the canonical [Claude manifest](.claude-plugin/plugin.json), then follow [metadata synchronization](../../docs/compatibility.md#packaging-and-maintenance) and the readiness checks before preparing an update. The [Codex manifest](.codex-plugin/plugin.json) is generated from that source.
-
-Detailed experiments and research inventories are maintainer material retained under ignored `.dev/`; they are not installed-package dependencies. The distributable contains runtime code, instructions and required references. Development tests remain in the repository's `scripts/` directory.

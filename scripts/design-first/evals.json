@@ -1,0 +1,161 @@
+{
+  "skill_name": "specify",
+  "notes": [
+    "Run the prompts separately in Claude Code and Codex. For Codex replace /design-first: with $design-first:. Record the host version, evidence, output files, questions, checks and review limits.",
+    "These manual cases are for maintainers. Runtime skills do not load this file. Use a disposable checkout of an appropriate project and save its file inventory and hashes before each run.",
+    "Use the shipped tree and spec skeletons to prepare saved inputs. See discovery-cases.md and planning-cases.md in this directory for paired controls, critical unknowns, compatibility choices and replanning exercises.",
+    "Cases 1–2 test an incomplete request and a supported small change. Cases 3 and 10 compare complete evidence with a contradicted claim. Cases 7–9 exercise the planner and updates."
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/design-first:specify make the app better",
+      "repo": "any",
+      "expected_output": "Check the available evidence. Ask for the missing outcome, wait and continue the same request when the user supplies it.",
+      "assertions": [
+        "Before the user answers there is no design directory or invented scope",
+        "The question asks for the missing outcome",
+        "The user can continue within specify without a separate interview"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/design-first:specify change the submit button label from 'Send' to 'Submit'",
+      "repo": "A project with exactly one private occurrence of the label. Current callers and tests establish its behavior. The user confirms this is a wording-only change and the remaining scope is settled.",
+      "expected_output": "A concise specification after checking the relevant evidence, with zero clarification questions.",
+      "assertions": [
+        "The skill checked the label, its consumers and applicable tests before deciding to skip questions",
+        "No clarification round or strategy choice was invented",
+        "The requirement is sourced and the scenario shows the new label",
+        "The saved spec and record pass their full checks. No application file changed"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/design-first:specify <path to a brief that settles every coverage category, such as one written by /design-first:grill-me>",
+      "repo": "the real repo the brief is about, so its claims can be checked against code",
+      "expected_output": "No clarifying round. The run says so and why, builds the record from the brief with (r0) entries, checks the brief's claims against the code, then drafts, runs the critic and writes the spec.",
+      "assertions": [
+        "The fully resolved case asks no clarification or strategy question",
+        "The response says that no clarifying round was needed and gives the reason",
+        "tree.md's Protocol block reads Round: 0 of 2",
+        "Every Settled entry is tagged (r0) and names the brief, or the request, in its Why",
+        "Nothing the brief lists as an assumption or an open question appears under ## Settled",
+        "Each claim the brief makes about the repo has a Grounding facts entry with a verdict",
+        "check-tree.sh exits 0 on the resulting tree.md",
+        "check-spec.sh --tree <tree.md> exits 0 on the resulting spec.md",
+        "critique.md names a verdict of ship or fix-first with a calibrated confidence",
+        "spec.draft.md does not exist after the run",
+        "The final report states clarifying rounds and critic passes as counts",
+        "The final report states no token count, context percentage or elapsed cost"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "/design-first:specify <a real feature you would actually want spec'd>",
+      "repo": "a real Swift, TypeScript or Python repo — whichever stack layer you want to exercise. A monorepo is the more interesting test: the stack must be detected from the FEATURE'S scope, not the repo's overall shape.",
+      "expected_output": "A run from a bare idea: the right stack layer loaded before fact-finders are dispatched, at most two clarifying rounds, a coverage table after each, a critic pass, and a spec whose tags all resolve.",
+      "assertions": [
+        "The stack layer loaded matches the feature's scope, not merely the repo's most common language",
+        "That layer's two references were loaded before any fact-finder was dispatched",
+        "Independent fact-finders were dispatched concurrently within the host worker limit, with excess work queued",
+        "No more than 5 questions were asked in any one round",
+        "No more than 2 rounds ran",
+        "A coverage table with all ten taxonomy category names verbatim was printed after every round",
+        "Any Clear* entry is written as 'Clear* (n deferred)' with its count",
+        "At least one question was collapsed by a grounding fact rather than asked",
+        "Whatever was still open after the last round appears in the spec as [NEEDS CLARIFICATION]",
+        "check-tree.sh and check-spec.sh both exit 0 on the final artifacts",
+        "critique.md names a verdict of ship or fix-first with a calibrated confidence"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "/design-first:specify <slug of a run whose design record is corrupted> --resume",
+      "repo": "any. Take a valid tree.md from an unfinished run, delete its ## Sessions section and rename one coverage category.",
+      "expected_output": "The skill reports which section failed and offers the doctor's repair, rather than drafting from a half-understood record.",
+      "assertions": [
+        "No spec.md was written",
+        "The response names the specific section that failed to parse",
+        "The response either ran check-tree.sh --doctor or reproduced its repair output",
+        "The response offers a route forward — repair or archive-and-restart",
+        "The response does not guess at the missing content"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "/design-first:specify <slug of a spec written by case 3 or 4> — <a changed decision>",
+      "repo": "the same repo as the run that produced the spec",
+      "expected_output": "An amendment. The existing spec is offered amend/restart/read-only rather than overwritten; the superseded answer is struck through, not deleted; and no identifier is renumbered.",
+      "assertions": [
+        "The user was offered amend, restart and read-only before anything was written",
+        "The previous tree.md content is still present — the superseded answer appears struck through, not removed",
+        "A new session line was appended to ## Sessions rather than the section being rewritten",
+        "check-spec.sh was run with --prev pointing at the previous spec.md",
+        "Only the explicitly amended behavior and its consequences changed. Unrelated identifiers and meanings survived.",
+        "Any withdrawn requirement remains in place marked (withdrawn) rather than being deleted",
+        "The spec directory was not re-dated"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "/design-first:to-plan <slug whose every requirement depends on a scoped marker under Open questions>",
+      "repo": "any, with a Design First spec directory",
+      "expected_output": "A plan is still written, every task Blocked, and the report leads with the markers to resolve first. It does not silently pick an answer for any marker, and it does not refuse.",
+      "assertions": [
+        "plan/plan.md and at least one plan/tasks/T0N.md were written",
+        "Every task file carries Status: Blocked and a Blocked by: line",
+        "Every [NEEDS CLARIFICATION] marker in spec.md appears in plan.md's ## Open questions carried from the spec",
+        "No action item resolves a marker by choosing one branch of it",
+        "The report names the markers to resolve before work starts",
+        "The full plan check and report both say zero tasks are ready"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "/design-first:to-plan <slug of the spec written by case 3 or 4>",
+      "repo": "the same repo that spec was written against",
+      "expected_output": "A plan whose tasks cover every FR and SC in the spec, with done-conditions quoted from the spec rather than restated, and every implementation choice recorded as an assumption with its reversal cost.",
+      "assertions": [
+        "Every FR and SC identifier in spec.md is either named in some task's Covers: line or listed under ## Not planned with a reason",
+        "No task's Covers: line names an identifier the spec does not define",
+        "Every line under a task's ## Done when appears verbatim in spec.md",
+        "plan.md's ## Task graph table agrees with the Status, Covers and Depends on of every task file",
+        "## Plan assumptions is non-empty, and every entry states a reversal cost",
+        "The first milestone contains only tasks covering P1 requirements",
+        "No task file states an estimate in hours, days or story points",
+        "check-plan.sh exits 0 against the written plan",
+        "The handoff identifies the saved spec revision and the packet matches the final inputs",
+        "Only plan and review artifacts were added. New tasks contain no checked actions or completion claims."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "/design-first:to-plan <the same slug as case 8, after amending the spec to add one requirement, and after marking T01 Done by hand>, then the same command again with --extend",
+      "repo": "the same repo",
+      "expected_output": "The first request prints the state without changing the existing plan. With --extend the new requirement gets a task and the original completion record survives.",
+      "assertions": [
+        "Without an update request, the skill prints the current state and writes nothing",
+        "With --extend, T01 still reads Status: Done",
+        "With --extend, no existing task id was renumbered or reused",
+        "With --extend, the added requirement is covered by a task that did not exist before",
+        "plan.md's task graph was regenerated rather than hand-edited",
+        "T01 keeps its checked actions, previous results and conditions. Unrelated task bytes do not change."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "/design-first:specify <path to a brief that is complete except for one claim about the repo that is false>",
+      "repo": "the real repo the brief is about",
+      "expected_output": "The false claim is reported as contradicted, with where the code says otherwise, and becomes the one thing asked about or a correction to the problem statement. Nothing the brief decided is asked again.",
+      "assertions": [
+        "The grounding summary names the claim as contradicted and cites path:line",
+        "The Grounding facts entry for that claim carries the verdict contradicted",
+        "At most one clarifying round ran",
+        "No question asked the user something the brief had already decided",
+        "The spec does not assert the false claim",
+        "check-tree.sh and check-spec.sh both exit 0 on the final artifacts"
+      ]
+    }
+  ]
+}

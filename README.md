@@ -7,9 +7,10 @@ ship with host-specific marketplace metadata, resource-path guidance and agent
 handoffs. Install the complete plugin; copying a single skill folder can leave
 its shared references or scripts behind.
 
-Examples below use Claude Code’s `/plugin:skill` syntax. In Codex select the
-installed skill or use `$skill-name` with the same input and flags. For example,
-`/ios-comprehensive-review:review-all --base main` becomes `$review-all --base main`.
+Examples below use Claude Code’s `/<plugin>:<skill>` syntax. In Codex select the
+installed skill, or type the qualified `$<plugin>:<skill>` name with the same input
+and flags. For example, `/design-first:specify export.md` becomes
+`$design-first:specify export.md`. Short names below identify picker entries.
 Automatic triggers apply only to skills that permit them.
 
 The kit leaves model selection to your host configuration: workers use your
@@ -121,71 +122,31 @@ Distinct from the two review plugins above. They ask whether your Swift is good;
 
 ### Planning and specification
 
-#### [grill-me](./plugins/grill-me)
+#### [design-first](./plugins/design-first)
 
-Pre-task interview that ends in a written brief and a verdict on whether you are ready to start. It is for the part models still do poorly on their own: finding the requirement you never stated, and knowing when to stop asking.
+Install once and choose the output you need. Each skill runs only when you invoke it.
+If you previously installed `grill-me` or `feature-spec`, follow the
+[Design First upgrade steps](./plugins/design-first/README.md#upgrade-from-grill-me-or-feature-spec).
 
-- Reads everything you hand it first, and checks claims about the code against the code
-- States its assumptions before asking anything, ordered by how much breaks if one is wrong; you correct only what is wrong
-- Says what each assumption rests on: a line it opened, your own words, or "a guess". A file or link it could not open is named, never summarised
-- Asks a question only when two plausible answers lead to materially different work, or a wrong guess would be expensive to undo; every question carries a recommended answer
-- Looks for what you have not thought of: pre-mortem, riskiest assumption, example mapping, a blindspot pass for unfamiliar territory, an integration check across your answers
-- Says "nothing worth asking" on a small, fully specified task instead of running an interview anyway
-- Writes one brief that keeps what you decided apart from what was only assumed, with the full Q&A
+| Claude Code | Codex prompt | What you get |
+|---|---|---|
+| `/design-first:grill-me <idea>` | `$design-first:grill-me <idea>` | An in-depth interview, a brief and a readiness verdict. Works outside a repository too. |
+| `/design-first:specify <notes or brief>` | `$design-first:specify <notes or brief>` | A feature spec with sources, acceptance scenarios, a decision record and traceability. |
+| `/design-first:to-plan <slug>` | `$design-first:to-plan <slug>` | A technical plan and task files with prerequisites, checks and a generated dependency graph. |
 
-**Commands:**
+Both discovery skills check the available evidence before asking anything.
+A supported request can finish with zero questions. If a critical fact is
+unavailable, the brief or spec stays provisional and describes how to verify it.
 
-| Command | What it does |
-|---------|--------------|
-| `/grill-me:grill-me <what you have>` | In-depth interview: rounds of questions until the answers stop changing the work, then the brief |
-| `/grill-me:grill-me --fast <what you have>` | The 80/20 version: one round of at most four questions, top risks stated rather than asked |
+Planning follows the current code through its callers and tests. When a finding
+would change promised behavior, you decide. An approved change goes into the
+spec before the affected tasks are written. The handoff identifies what can
+start, what must wait and which earlier results need revalidation. The regular
+coding agent owns implementation and execution results.
 
-**Produces:** `docs/briefs/<date>-<slug>.md`
-
-**Stops at the brief.** No implementation, no design, no spec. Hand the brief to `/feature-spec:feature-spec`, plan mode or a fresh session.
-
-**Works with:** any task, code or not; grounds itself in the repository when there is one
-
----
-
-#### [feature-spec](./plugins/feature-spec)
-
-Turns what you already have into a critic-verified spec, and a separate command turns that spec into a checked implementation plan. The spec run stops at the spec and never learns a plan can follow it — a spec written as a gate on the way to code gets optimised to be *passed* rather than to be good.
-
-- Takes an idea, a brief, or any documents you pass; decisions you already made are recorded and never asked again
-- Reads a document, does not believe it: every claim about the repo is checked against the code and graded confirmed, contradicted or unverifiable
-- A decision taken from your document keeps your wording: a script compares each one with the document and fails a paraphrase
-- Asks only about what is still unclear, tracked against a fixed 10-category coverage taxonomy: no round for complete input, two short rounds at most
-- Compaction-proof: every decision is written to a design record **with its reasoning** the moment it is known, so drafting reads the record rather than the conversation
-- Enforces the rules you already wrote down (applicable project and user instructions supplied by Claude Code or Codex) and ships none of its own; a justified deviation is recorded with the rule quoted verbatim
-- Every requirement, success criterion, scope line and constraint carries a source tag naming where in the record it came from — anything untraceable is cut or marked, never asserted
-- The spec that ships is the draft that was checked: publishing renames the file, so nothing is retyped after the checks ran
-- Proposes competing strategies and records the chosen one *and the rejected ones*, with reasons
-- Builds a project glossary and promotes hard-to-reverse decisions to ADRs via a three-part test
-- An independent critic scores the draft before publication, and cannot rubber-stamp: zero findings requires a list of what it checked, and every quote in its reply is compared with what it was shown
-- Every `path:line` a grounding fact cites is opened by a script: a file that is not there, or a line past its end, fails the record
-- Detachable Swift/iOS, TypeScript and Python layers that load only on stack detection
-- Ships deterministic validators that check the plugin's **own output** — the design record, the draft before the critic, the plan against its spec — and that refuse to report a pass they did not actually establish
-- The plan stage proves the join to the spec **in both directions**: no task may cite a requirement the spec does not define, and no requirement may be silently dropped
-- Task done-conditions are the spec's own acceptance scenarios, quoted and looked up rather than restated; milestones come from the spec's P1/P2/P3 priorities
-- Every implementation decision the spec did not settle is recorded as an assumption with its reversal cost
-
-**Commands:**
-
-| Command | What it does |
-|---------|--------------|
-| `/feature-spec:feature-spec <idea and/or documents>` | Intake, clarify only what is unclear, strategy, draft, critique, publish |
-| `/feature-spec:feature-spec-plan <slug>` | Turn a finished spec into ordered tasks with milestones, dependencies and quoted done-conditions — then have a critic score the plan |
-
-**Spec flags** (`/feature-spec:feature-spec`): `--resume` (finish a run that stopped) · `--scope <path>` (confine grounding to one directory)
-
-**Plan flags** (`/feature-spec:feature-spec-plan`): `--extend` (keep the existing tasks, add what the spec gained) · `--tasks-only` · `--from-spec <path>` · `--out <dir>`
-
-**Produces:** `docs/specs/<date>-<slug>/{spec.md, tree.md, critique.md, traceability.md}`, `plan/{plan.md, tasks/T0N.md, plan-critique.md}` if you run the plan command, `docs/specs/GLOSSARY.md`, and ADRs in `docs/adr/`
-
-**Stops at the plan.** No code, no `/implement`, and no estimates in hours or days at either stage.
-
-**Works with:** any project; sharpest on iOS/Swift. Pairs with `grill-me`: pass its brief as the input
+Use `--fast` for a short interview, `--resume` to continue a spec or
+`--from-spec <path>` to plan from an existing spec. See the
+[plugin guide](./plugins/design-first/README.md) for all flags, output paths and validation steps.
 
 ---
 
@@ -306,7 +267,8 @@ Rewrites prose for natural phrasing, clear structure and a consistent voice whil
 
 **Works with:** English and Russian prose, including newsletters, documentation, emails and mixed-language files. Other languages receive conservative editing with disclosed limits. Detector passage and human authorship are not guaranteed.
 
-**2.0.0 is prepared as an update candidate** for Claude Code and Codex, with matching host manifests, refined Russian examples and one shared contextual fidelity standard. Offline workflow and packaging checks pass; human writing-quality validation and reviewer consistency remain release limitations. See the [update summary](plugins/humanizer/README.md#200-update-summary) and [production readiness](docs/humanizer-validation/README.md). The candidate has not been installed or promoted by this work.
+Human writing quality and reviewer consistency still require evaluation.
+See the [validation guide](docs/humanizer-validation/README.md) for coverage and limits.
 
 ---
 
@@ -333,18 +295,18 @@ installing. Desktop marketplace controls vary by version; the repository also
 ships `.agents/plugins/marketplace.json` for hosts that discover repo catalogs.
 This repository is a custom marketplace, not a listing in OpenAI’s public directory.
 
-Install any of the ten plugins listed above, then use its `$skill-name` command.
-For example: `$appstore-audit /path/to/MyApp`, `$feature-spec <idea>`, or
-`$init-memory-bank`. Explicit-only skills stay explicit-only in Codex through
-`agents/openai.yaml`.
+Install any of the nine plugins listed above and select the skill in the picker.
+For Design First, look for `$grill-me`, `$specify` or `$to-plan`. In typed CLI
+prompts, include the package name, for example `$design-first:specify <idea>`.
+Explicit-only skills keep that policy in Codex through `agents/openai.yaml`.
 
-The scripts need a Unix shell (macOS, Linux or WSL). `feature-spec` and the App
+The scripts need a Unix shell (macOS, Linux or WSL). `design-first` and the App
 Store auditor need Python 3; Humanizer's local retention helper needs Python 3.9+.
 Comprehensive reviews need `jq` and Git, plus
 an authenticated `gh` for PRs. Independent critics and debate participants need
 subagent support. Without it, skills disclose reduced coverage or self-review.
 Model selection follows your host configuration in both environments. Claude's
-automatic skill hooks do not carry over: Codex runs the feature-spec validators
+automatic skill hooks do not carry over: Codex runs the Design First validators
 explicitly.
 
 See [runtime conventions](docs/runtime.md) for the host mapping and
@@ -353,94 +315,39 @@ The packaging follows [OpenAI’s plugin documentation](https://developers.opena
 
 ### Claude Code
 
-The commands in this section run inside Claude Code, including its terminal
-CLI and editor panel.
+Use the [Claude Code CLI](https://code.claude.com/docs/en/overview) or the
+[VS Code extension](https://code.claude.com/docs/en/vs-code).
+Sign in before installing.
 
-#### Migrating from `imaslov-claude-plugins`
+#### In a Claude Code session
 
-The repository and marketplace are now named `imaslou-agent-kit`. Existing installations use the old marketplace ID and need to be reinstalled under the new one.
+Add the marketplace once, then open the plugin you want and choose an
+installation scope. For a local checkout, replace the GitHub identifier with
+the absolute path to the repository.
 
-1. Note which plugins you have installed and their scopes in `/plugin`.
-2. Remove the old marketplace with `/plugin marketplace remove imaslov-claude-plugins`. This also uninstalls its plugins; save any plugin data or settings you need first.
-3. Add the renamed marketplace with `/plugin marketplace add ms-ilya/imaslou-agent-kit`.
-4. Reinstall your plugins with `/plugin install <plugin-name>@imaslou-agent-kit`, choosing the same scopes as before. Update any project settings that explicitly reference the old marketplace ID.
-
-#### Prerequisites
-
-- **Terminal:** [Claude Code CLI](https://code.claude.com/docs/en/overview) installed and authenticated
-- **VS Code / Cursor:** [Claude Code extension](https://marketplace.visualstudio.com/items?itemName=anthropics.claude-code) installed and signed in
-
-#### Visual guide (VS Code / Cursor)
-
-The screenshots show the previous repository name. Use the repository URL and commands written below.
-
-##### Step 1: Open plugin manager
-
-Type `/plugin` in the Claude Code input field and select **Manage plugins**.
-
-<p align="center">
-  <img src="docs/images/install-step1-plugin-command.png" width="600" alt="Type /plugin to open the plugin manager">
-</p>
-
-##### Step 2: Add the marketplace
-
-Switch to the **Marketplaces** tab. Paste the marketplace URL into the input field and click **Add**:
-
-```
-https://github.com/ms-ilya/imaslou-agent-kit.git
-```
-
-<p align="center">
-  <img src="docs/images/install-step2-add-marketplace.png" width="600" alt="Add marketplace URL in the Marketplaces tab">
-</p>
-
-Once added, **imaslou-agent-kit** appears alongside other marketplaces:
-
-<p align="center">
-  <img src="docs/images/install-step3-marketplace-added.png" width="600" alt="Marketplace successfully added">
-</p>
-
-##### Step 3: Install plugins
-
-Switch to the **Plugins** tab. All available plugins from the marketplace are listed here. They are sorted by install count, so newly added marketplace plugins will likely appear at the bottom of the list. Scroll down or use the search box to find them.
-
-Click **Install** on any plugin. You will be prompted to choose an installation scope:
-
-- **Install for you** — available in all your projects (user scope)
-- **Install for this project** — shared with collaborators via `.claude/settings.json` (project scope)
-- **Install locally** — only for you, only in the current repo (local scope)
-
-<p align="center">
-  <img src="docs/images/install-step4-install-plugin.png" width="600" alt="Install plugin with scope selection">
-</p>
-
-##### Step 4: Enable, disable, and manage
-
-After installation, all plugins appear in the **Plugins** tab with toggle switches. Enable or disable any plugin at any time without uninstalling it. A restart banner appears when changes need to take effect.
-
-<p align="center">
-  <img src="docs/images/install-step5-plugins-installed.png" width="600" alt="Installed plugins with enable/disable toggles">
-</p>
-
-#### Terminal CLI commands
-
-The same operations are available as CLI commands:
-
-```bash
-# Step 1: Add the marketplace
+```text
 /plugin marketplace add ms-ilya/imaslou-agent-kit
-
-# If you've cloned this repo locally, you can add it by path instead:
-/plugin marketplace add ~/downloads/imaslou-agent-kit
-
-# Step 2: Install a plugin (user scope — default)
-/plugin install <plugin-name>@imaslou-agent-kit
-
-# Install to project scope (shared with team)
-/plugin install <plugin-name>@imaslou-agent-kit --scope project
+/plugin install design-first@imaslou-agent-kit
 ```
 
-**Available plugins:**
+In VS Code, type `/plugins` in the Claude Code panel. Add
+`ms-ilya/imaslou-agent-kit` under **Marketplaces**, then find the plugin
+under **Plugins** and select **Install**.
+
+#### From a terminal
+
+```sh
+claude plugin marketplace add ms-ilya/imaslou-agent-kit
+claude plugin install design-first@imaslou-agent-kit --scope user
+```
+
+For a team install, use `--scope project` and commit the project settings.
+Each collaborator still needs to install the plugin locally.
+Run `/reload-plugins` in an open session or start a new one.
+See [Claude Code’s installation guide](https://code.claude.com/docs/en/plugins/install)
+for other environments.
+
+#### Commands inside Claude Code
 
 | Plugin name | Install command |
 |-------------|----------------|
@@ -451,13 +358,12 @@ The same operations are available as CLI commands:
 | `multi-agent-debate` | `/plugin install multi-agent-debate@imaslou-agent-kit` |
 | `root-cause-analysis` | `/plugin install root-cause-analysis@imaslou-agent-kit` |
 | `humanizer` | `/plugin install humanizer@imaslou-agent-kit` |
-| `grill-me` | `/plugin install grill-me@imaslou-agent-kit` |
-| `feature-spec` | `/plugin install feature-spec@imaslou-agent-kit` |
+| `design-first` | `/plugin install design-first@imaslou-agent-kit` |
 | `appstore-guideline-auditor` | `/plugin install appstore-guideline-auditor@imaslou-agent-kit` |
 
-#### Managing plugins
+#### Managing plugins inside Claude Code
 
-```bash
+```text
 # Open the interactive plugin manager
 /plugin
 

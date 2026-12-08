@@ -19,12 +19,12 @@ codex plugin marketplace add ms-ilya/imaslou-agent-kit
 codex plugin add scratchpad@imaslou-agent-kit
 ```
 
-Start a new session after installation. Invoke `/scratchpad:scratchpad` in
-Claude Code or `$scratchpad` in Codex. The slash examples below use Claude
-Code syntax; Codex uses `$<skill-name>` with the same input and flags. Natural
+Start a new session after installation. In Claude Code, use
+`/scratchpad:scratchpad`. In Codex, select `$scratchpad` in the picker or type
+`$scratchpad:scratchpad` in your prompt. For the skill examples below, replace
+the leading `/` with `$` in Codex and keep the same input and flags. Natural
 language triggers apply only to skills that allow automatic invocation.
-See the [kit installation guide](../../README.md#installation) and the bundled
-[runtime conventions](references/runtime.md) for tool and subagent differences.
+See the bundled [runtime conventions](references/runtime.md) for tool and subagent differences.
 
 Model selection follows your host configuration, including subagent defaults.
 The plugin supplies no model override; workers normally inherit the active
@@ -147,6 +147,6 @@ File naming: `SP-<kebab-case-issue-name>.md` - The agent proposes the name, the 
 ## Inspiration
 
 - [obra/superpowers](https://github.com/obra/superpowers) - systematic-debugging: 4-phase root cause investigation
-- [compound-engineering (EveryInc)](https://every.to/chain-of-thought/the-case-for-compound-engineering) - each unit of work makes future work easier
-- [nikiforovall structured-note-taking](https://github.com/nikiforovall/structured-note-taking) - CURRENT_SESSION.md, DECISIONS.md, ADR patterns
+- [compound-engineering (EveryInc)](https://github.com/EveryInc/compound-engineering-plugin) - each unit of work makes future work easier
+- nikiforovall’s `structured-note-taking` - CURRENT_SESSION.md, DECISIONS.md, ADR patterns
 - Anthropic context engineering - scratchpad files as persistent memory across sessions

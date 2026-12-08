@@ -1,7 +1,7 @@
 # Plugin temp files
 *-temp/
 
-# Python bytecode (scripts/lib in feature-spec)
+# Python bytecode
 __pycache__/
 *.py[cod]
 
@@ -16,9 +16,8 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Maintainer tooling: local only, not part of the published marketplace
+# Keep local research and evaluation artifacts out of the marketplace
 .dev/
 .research/
 plugins/*/evals/
 plugins/*/skills/*/evals/
-plugins/feature-spec/scripts/test-checks.sh

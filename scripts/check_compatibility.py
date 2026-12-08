@@ -8,11 +8,8 @@ import re
 import subprocess
 import sys
 
-from sync_metadata import ROOT, generated_files
-
-# Reuse the kit's YAML reader (PyYAML, or macOS Ruby's YAML parser).
-sys.path.insert(0, str(ROOT / 'plugins/feature-spec/scripts/lib'))
 from check_frontmatter import load_yaml
+from sync_metadata import ROOT, generated_files
 
 # Dispatch examples can override the host even when frontmatter omits a model.
 # Match YAML, JSON and keyword-argument selectors, not model_reasoning_effort.
@@ -129,7 +126,10 @@ def check(root=ROOT):
             for target in re.findall(r'\[[^\]\n]+\]\(([^)\s]+)\)', text):
                 if ':' in target or target.startswith(('#', '/', '<')) or '<' in target:
                     continue
-                require((path.parent / target.split('#')[0]).exists(), path, f'broken relative link: {target}')
+                destination = (path.parent / target.split('#')[0]).resolve()
+                require(plugin.resolve() in destination.parents or destination == plugin.resolve(), path,
+                        f'link outside the installed plugin: {target}')
+                require(destination.exists(), path, f'broken relative link: {target}')
         readme = plugin / 'README.md'
         require('Claude Code' in readme.read_text() and 'Codex' in readme.read_text(), readme,
                 'both hosts must be documented')
@@ -143,17 +143,16 @@ def check(root=ROOT):
         for path in (root / entry['source'] / 'skills').glob('*/SKILL.md')
     }
     for path in [root / 'README.md', *root.glob('plugins/*/README.md')]:
-        for command in re.findall(r'/([a-z0-9-]+:[a-z0-9:-]+)', path.read_text()):
-            if command.split(':')[0] in names:
-                require(command in commands, path, f'unknown skill invocation: /{command}')
+        for prefix, command in re.findall(r'(?<![\w/])([/$])([a-z0-9-]+:[a-z0-9:-]+)', path.read_text()):
+            require(command in commands, path, f'unknown skill invocation: {prefix}{command}')
 
     # Syntax checks run without executing helper behavior or creating bytecode files.
-    for path in [*root.glob('scripts/*.py'), *root.glob('plugins/*/scripts/**/*.py')]:
+    for path in [*root.glob('scripts/**/*.py'), *root.glob('plugins/*/scripts/**/*.py')]:
         try:
             ast.parse(path.read_text(), filename=str(path))
         except SyntaxError as exc:
             require(False, path, str(exc))
-    for path in root.glob('plugins/*/scripts/*.sh'):
+    for path in [*root.glob('scripts/**/*.sh'), *root.glob('plugins/*/scripts/*.sh')]:
         result = subprocess.run(['bash', '-n', str(path)], capture_output=True, text=True)
         require(result.returncode == 0, path, result.stderr.strip())
     if errors:

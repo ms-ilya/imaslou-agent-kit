@@ -77,6 +77,20 @@ Read the assigned input and report evidence without editing it.
         self.assertEqual(status, 0, output)
         self.assertIn('1 plugins, 1 skills, 1 agent roles', output)
 
+    def test_readme_invocations_match_the_catalog_on_both_hosts(self):
+        for command in ['/example:removed', '$example:removed', '/retired:inspect', '$retired:inspect']:
+            with self.subTest(command=command):
+                self.write(self.root / 'README.md', f'/example:inspect $example:inspect {command}\n')
+                status, output = self.result()
+                self.assertEqual(status, 1, output)
+                self.assertIn(f'unknown skill invocation: {command}', output)
+
+    def test_plugin_readme_cannot_depend_on_a_repository_file(self):
+        self.write(self.plugin / 'README.md', 'Claude Code and Codex [install](../../README.md#install)\n')
+        status, output = self.result()
+        self.assertEqual(status, 1, output)
+        self.assertIn('outside the installed plugin', output)
+
     def test_python_helper_requires_matching_host_grant(self):
         helper = self.plugin / 'scripts/retain.py'
         self.write(helper, '# ABOUTME: Retains a packaging fixture.\n')

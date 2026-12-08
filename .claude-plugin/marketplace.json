@@ -46,14 +46,9 @@
       "description": "Read-only App Store guideline audit for native iOS projects. Findings graded by severity and by evidence strength, citations checked against Apple's current text, plus a generated App Store Connect checklist."
     },
     {
-      "name": "grill-me",
-      "source": "./plugins/grill-me",
-      "description": "Pre-task interview that states its assumptions, asks only the decisions it cannot look up, probes for what you have not thought of, and leaves a written brief with a readiness verdict. Command: /grill-me."
-    },
-    {
-      "name": "feature-spec",
-      "source": "./plugins/feature-spec",
-      "description": "Turns what you already have into a critic-verified spec, asking only about what is still unclear, then turns that spec into a checked implementation plan. Commands: feature-spec, feature-spec-plan."
+      "name": "design-first",
+      "source": "./plugins/design-first",
+      "description": "Interview, specify or plan a feature in one installation. Call grill-me, specify or to-plan independently."
     }
   ]
 }

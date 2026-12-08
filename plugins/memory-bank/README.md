@@ -19,12 +19,13 @@ codex plugin marketplace add ms-ilya/imaslou-agent-kit
 codex plugin add memory-bank@imaslou-agent-kit
 ```
 
-Start a new session after installation. Invoke `/memory-bank:init-memory-bank` in
-Claude Code or `$init-memory-bank` in Codex. The slash examples below use Claude
-Code syntax; Codex uses `$<skill-name>` with the same input and flags. Natural
-language triggers apply only to skills that allow automatic invocation.
-See the [kit installation guide](../../README.md#installation) and the bundled
-[runtime conventions](references/runtime.md) for tool and subagent differences.
+Start a new session after installation. In Claude Code, use
+`/memory-bank:init-memory-bank`. In Codex, select `$init-memory-bank` in the
+picker or type `$memory-bank:init-memory-bank` in your prompt. For the skill
+examples below, replace the leading `/` with `$` in Codex and keep the same
+input and flags. Natural language triggers apply only to skills that allow
+automatic invocation.
+See the bundled [runtime conventions](references/runtime.md) for tool and subagent differences.
 
 Model selection follows your host configuration, including subagent defaults.
 The plugin supplies no model override; workers normally inherit the active

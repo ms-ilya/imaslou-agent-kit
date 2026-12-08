@@ -19,12 +19,14 @@ codex plugin marketplace add ms-ilya/imaslou-agent-kit
 codex plugin add appstore-guideline-auditor@imaslou-agent-kit
 ```
 
-Start a new session after installation. Invoke `/appstore-guideline-auditor:appstore-audit` in
-Claude Code or `$appstore-audit` in Codex. The slash examples below use Claude
-Code syntax; Codex uses `$<skill-name>` with the same input and flags. Natural
-language triggers apply only to skills that allow automatic invocation.
-See the [kit installation guide](../../README.md#installation) and the bundled
-[runtime conventions](references/runtime.md) for tool and subagent differences.
+Start a new session after installation. In Claude Code, use
+`/appstore-guideline-auditor:appstore-audit`. In Codex, select
+`$appstore-audit` in the picker or type
+`$appstore-guideline-auditor:appstore-audit` in your prompt. For the skill
+examples below, replace the leading `/` with `$` in Codex and keep the same
+input and flags. Natural language triggers apply only to skills that allow
+automatic invocation.
+See the bundled [runtime conventions](references/runtime.md) for tool and subagent differences.
 
 Model selection follows your host configuration, including subagent defaults.
 The plugin supplies no model override; workers normally inherit the active
@@ -76,11 +78,8 @@ scanner. A widget extension is a separate product from Apple's side, and an
 audit that reads only the app target misses the entire class of blocker that
 motivated the privacy-manifest rules.
 
-**71 rules, derived rather than copied.** They were merged from 249 named rule
-topics across four MIT-licensed upstream sources — re-authored with executable
-detection patterns, re-graded against one severity vocabulary in place of four
-incompatible ones, and re-cited against Apple's own text. What was deliberately
-not adopted is listed under [Known gaps](#known-gaps).
+**71 rules.** The catalogue uses executable detection patterns and a common
+severity scale. See [coverage limits](#coverage-limits) for excluded checks.
 
 ## What it does not do
 
@@ -119,10 +118,6 @@ agents/           the per-category auditor, dispatched once per rule category
 skills/           the orchestrator and its detection references
 ```
 
-The installed package contains the audit workflow and its resources. Regression
-fixtures and maintainer tooling stay outside that package; see the repository's
-[validation guide](../../docs/compatibility.md).
-
 ## The catalogue gate
 
 ```bash
@@ -148,102 +143,35 @@ judged at all, and the run's citations are reported as unverified. There is no
 vendored snapshot of Apple's text: the only copy that can be current is the one
 fetched on the day of the run.
 
-## Design notes
+## Reading the results
 
-Decisions that look arbitrary until you hit the thing they prevent. The
-reasoning lives here because it is what a change to this plugin has to argue
-against.
+- Rule IDs stay stable when Apple renumbers a guideline. The auditor checks
+  each finding against both the schema and the catalogue.
+- A PROVEN finding includes a line number for something present in a file.
+  A finding about a missing item identifies the file.
+- An empty list means the collector read a source and found no entries.
+  A `null` value means the source was unreadable. The report lists rules
+  that could not run. Check `info_plist_source` to see which source it used.
+- The five category workers write to a scratch directory outside the audited
+  project. Only the report goes into the project. The plugin registers no hooks.
 
-- **Rule ids are opaque and encode no guideline number.** Apple can reuse or
-  retire numbers. Keying rules by number would require re-keying rules and
-  emitted findings each time that happens.
-- **The plugin registers no hooks.** An earlier draft ran the catalogue gate from
-  a plugin-level `PostToolUse` hook. That fires on every `Write`/`Edit` in every
-  project the plugin is installed into, so every user paid a subprocess per file
-  write for a check only a maintainer editing the catalogue benefits from. The
-  gate is a script you run, not a tax on everyone who installed the auditor.
-- **Apple's guideline text is fetched, never vendored.** A snapshot pinned at
-  release cannot reach a clause renumbered afterwards, and a stale anchor is
-  worse than a missing one: it makes a drifted citation look verified.
-- **`line` is required for PROVEN findings only when `absence` is false.** A
-  finding about something missing has a file but no line. Requiring one
-  unconditionally would force a fabricated line number onto the largest class of
-  App Store rejections, which is the fabrication the tier system exists to stop.
-- **An unread substrate is `null`, never `[]`.** Absence findings are most of
-  this catalogue, and they are graded PROVEN, so the difference between "I read
-  the Info.plist and the key is not in it" and "I never read the Info.plist" is
-  the difference between the tool's best output and its worst. They were the
-  same value once. A project one directory below the scanned path, or one using
-  Xcode's generated Info.plist, produced a page of confident critical findings
-  about keys that were there the whole time — and `parse_degraded` stayed
-  `false`, so nothing in the report warned the reader. Now the collector reports
-  what it read (`info_plist_source`), an unread substrate carries `null`, and a
-  rule that needed one is withheld and listed rather than graded.
-- **Findings are checked against the catalogue, not only against the schema.**
-  The schema knows what a finding must look like; it has never seen the
-  catalogue, so it cannot know whether the rule exists. Contract rules R2 and R3
-  forbid inventing a rule id or a guideline number, and they were requests made
-  of a language model until `check_findings.py` made them facts: a document
-  naming `totally-invented-rule-id` at guideline `7.9.9(z)` — a section Apple
-  does not have — used to validate cleanly.
-- **One agent definition, dispatched once per category.** The five categories run
-  the same procedure over different slices, unlike `ios-comprehensive-review`'s
-  five agents, which have five different jobs.
-- **Subagent output goes to a scratch directory outside the audited project.** A
-  git-ignored temp file is still a file created in a tree the audit promised not
-  to touch. Only the report lands in the project.
-- **The severity enum is copied from `ios-comprehensive-review`, not imported.**
-  Plugins in this marketplace do not depend on each other. If the two must stay
-  in step automatically, that needs a shared schema and a dependency that does
-  not currently exist.
-- **A detection pattern is an executable matcher, never a prose instruction.** No
-  upstream source ships one — the corpus states detection as prose naming API
-  symbols, with zero search commands across its 1091-line check file. A prose
-  "pattern" is one a subagent improvises against, which is how false positives
-  get generated. Where a rule genuinely needs judgement, its tier drops to
-  PROBABLE rather than the pattern shape loosening.
+### Coverage limits
 
-### Known gaps
-
-Real, detectable rejection vectors this catalogue does not carry yet, named
-rather than silently dropped, and the first candidates for the next round:
-Dynamic Type support, orientation and safe-area compliance, advertising inside a
-widget or extension target, `SKStoreReviewController` misuse,
+The catalogue excludes Dynamic Type support, orientation and safe-area
+compliance, advertising inside a widget or extension target,
+`SKStoreReviewController` misuse,
 and keyboard-extension network restrictions. Recording consent/indicator checks
 are covered by `recording-without-consent-indicator`.
 
-Whole classes were left out on purpose, and stay out: anything decided in App
-Store Connect rather than in the repository (it becomes a checklist item
-instead), anything needing a compiled binary, a deployed backend or a licence
-database, and anything that would mean judging what user-facing content *means*
-— a matcher over strings produces noise, and noise is the failure this catalogue
-is most careful about.
-
-Three design questions were left open deliberately and the implementation
-answers each by demonstration rather than by decree:
-
-1. **May a rule ship with no anchor in Apple's text?** Two currently do —
-   `export-compliance-undeclared` and `age-rating-social-descriptor` — because
-   neither requirement is a numbered guideline clause. The gate counts them so
-   the number cannot creep up unnoticed.
-2. **Is the catalogue's field set complete?** It grew to a rejection-case field
-   and then to conflicting-statement and storefront-scope fields during the
-   build. Nothing forces a new field to be justified against the corpus.
-3. **Should a rejection case name the ITMS code it produced?** `itms` is optional
-   today. Four of the seven shipped cases carry one.
+The checklist covers items decided in App Store Connect. The repository
+audit cannot check a compiled binary, a deployed backend or a licence
+database, or interpret the meaning of user-facing content.
 
 ## Attribution
 
-This plugin is derived from four MIT-licensed upstream App Store review skills,
-each pinned to the commit in the table below. No copy of them is distributed
-with this repository and no shipped script reads one; each can be fetched from
-its upstream repository at the pinned revision.
-
-The merge is not a copy: rules were re-authored with executable detection
-patterns (no upstream source ships any — the largest source states detection as
-prose across 1091 lines with zero search commands), re-graded against a single
-severity vocabulary in place of four incompatible ones, and re-cited against
-Apple's own text, which contradicts two of the four sources on Guideline 4.8.
+This plugin draws on four MIT-licensed App Store review skills. The installed
+package uses its own rule catalogue and detection patterns. It runs without
+the upstream source trees.
 
 | Source | Upstream | Pinned commit | What it contributed |
 |---|---|---|---|

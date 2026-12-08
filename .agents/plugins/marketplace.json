@@ -98,22 +98,10 @@
       "category": "Productivity"
     },
     {
-      "name": "grill-me",
+      "name": "design-first",
       "source": {
         "source": "local",
-        "path": "./plugins/grill-me"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_INSTALL"
-      },
-      "category": "Productivity"
-    },
-    {
-      "name": "feature-spec",
-      "source": {
-        "source": "local",
-        "path": "./plugins/feature-spec"
+        "path": "./plugins/design-first"
       },
       "policy": {
         "installation": "AVAILABLE",

@@ -4,6 +4,7 @@
 import json
 from humanizer_fixtures import keeper_args, REVIEW_METADATA, integrity_report, plan_for, mapping_for
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,6 +13,8 @@ import tempfile
 import unittest
 
 from sync_metadata import ROOT
+
+DESIGN_FIRST_TESTS = ROOT / 'scripts/design-first'
 
 
 class PackagedHelpers(unittest.TestCase):
@@ -30,7 +33,7 @@ class PackagedHelpers(unittest.TestCase):
     def package(self, name):
         target = self.base / 'plugin cache' / name
         shutil.copytree(ROOT / 'plugins' / name, target,
-                        ignore=shutil.ignore_patterns('__pycache__', 'evals'))
+                        ignore=shutil.ignore_patterns('__pycache__'))
         return target
 
     def run_script(self, script, *args, status=0, env=None):
@@ -39,9 +42,50 @@ class PackagedHelpers(unittest.TestCase):
         self.assertEqual(result.returncode, status, result.stdout + result.stderr)
         return result.stdout
 
-    def test_feature_validators_after_relocation(self):
-        package = self.package('feature-spec')
-        output = self.run_script(package / 'scripts/test-checks.sh')
+    def test_design_first_entrypoints_after_relocation(self):
+        from smoke_codex_models import INPUTS
+        from check_compatibility import load_yaml
+
+        package = self.package('design-first')
+        cases = json.loads((DESIGN_FIRST_TESTS / 'evals.json').read_text())
+        self.assertEqual(cases['skill_name'], 'specify')
+        for case in cases['evals']:
+            self.assertRegex(case['prompt'], r'^/design-first:(specify|to-plan) ')
+        for path in INPUTS:
+            self.assertTrue(path.is_file(), path)
+        self.assertEqual({p.parent.name for p in (package / 'skills').glob('*/SKILL.md')},
+                         {'grill-me', 'specify', 'to-plan'})
+        for host in ('.claude-plugin', '.codex-plugin'):
+            self.assertEqual(json.loads((package / host / 'plugin.json').read_text())['name'],
+                             'design-first')
+        roles = set()
+        for skill in (package / 'skills').glob('*/SKILL.md'):
+            meta = load_yaml(skill.read_text().split('---', 2)[1])
+            self.assertTrue(meta['disable-model-invocation'])
+            policy = load_yaml((skill.parent / 'agents/openai.yaml').read_text())
+            self.assertIs(policy['policy']['allow_implicit_invocation'], False)
+            if skill.parent.name != 'grill-me':
+                hook = meta['hooks']['PostToolUse'][0]['hooks'][0]['command']
+                self.assertEqual(hook, 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/hook-validate.sh"')
+                self.assertTrue((package / 'scripts/hook-validate.sh').is_file())
+            for path in skill.parent.rglob('*.md'):
+                text = path.read_text()
+                for role in re.findall(r'`design-first:([a-z-]+)`', text):
+                    self.assertTrue((package / 'agents' / (role + '.md')).is_file())
+                    self.assertIn(f'<plugin-root>/agents/{role}.md', text)
+                    roles.add(role)
+        self.assertEqual(roles, {'fact-finder', 'spec-critic', 'plan-critic'})
+
+    def test_design_first_excludes_maintainer_files(self):
+        package = self.package('design-first')
+        extras = [str(path.relative_to(package)) for path in package.rglob('*')
+                  if path.name.startswith(('test_', 'test-')) or path.name.endswith('-cases.md')
+                  or path.name in {'evals', 'evals.json', 'rules.md', 'check_frontmatter.py', '.work', '.gitignore'}]
+        self.assertEqual(extras, [])
+
+    def test_design_first_validators_after_relocation(self):
+        package = self.package('design-first')
+        output = self.run_script(DESIGN_FIRST_TESTS / 'test-checks.sh', package)
         self.assertRegex(output, r'ALL \d+ CHECKS BEHAVE AS DOCUMENTED')
 
     def test_humanizer_selected_bytes_after_relocation(self):
