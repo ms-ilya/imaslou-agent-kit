@@ -1,40 +1,15 @@
 ---
 name: review-extract
-description: Stage 1 of 4 — extract a PR or branch diff (changed files, new symbols, signature changes) into .ios-review-temp/pr-context.json, discarding any earlier review data. review-all runs every stage.
+description: Stage 1 of 4 — extract a PR or branch diff (changed files, new symbols, signature changes) into .ios-review-temp/pr-context.json and archive prior review data. review-all runs every stage.
 argument-hint: <PR number> or --base <branch> [--branch <branch>]
 disable-model-invocation: true
 allowed-tools:
   - Read
   - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/extract-pr-context.sh *)
-  - Bash(rm -rf .ios-review-temp)
 ---
 
-## EXECUTION
+# Extract a committed review target
 
-**Runtime:** Before executing this workflow, read [runtime conventions](../../references/runtime.md). Resolve `<plugin-root>` and `<skill-dir>` from this file’s installed path; use the current host’s tools and invocation syntax.
+Use [runtime conventions](../../references/runtime.md) for the plugin root and host tools. Accept a PR number or `--base <branch> [--branch <branch>]`. With no target, give usage and stop. This stage starts a fresh extraction. The extractor stages the new snapshot before archiving prior plugin artifacts and reports. Return the archive path when one was created. It preserves unrelated files. A symlink or unrecognized file at a reserved output path stops replacement.
 
-1. **Check arguments:** If no arguments were provided, show usage and stop:
-   ```
-   Usage: /ios-comprehensive-review:review-extract <PR number>
-          /ios-comprehensive-review:review-extract --base <branch> [--branch <branch>]
-   ```
-
-2. **Check dependencies:**
-   ```bash
-   which jq
-   ```
-   If jq is missing: report "jq not installed (brew install jq)" and stop.
-
-3. **Clear and extract:**
-   ```bash
-   rm -rf .ios-review-temp
-   ```
-   ```bash
-   bash "<plugin-root>/scripts/extract-pr-context.sh" <parsed-and-separately-quoted-arguments>
-   ```
-
-   If the script exits non-zero or `.ios-review-temp/pr-context.json` was not created: report the script's error and stop.
-
-4. **Report:** Script outputs `Files: X | Symbols: Y | Signatures: Z`
-
-**Next step:** Run `/ios-comprehensive-review:review-analyze`
+Run `bash "<plugin-root>/scripts/extract-pr-context.sh" <parsed-and-separately-quoted-arguments>` and use its exit status and summary. A failed dependency, inaccessible ref or failed fetch stops the run. The extractor saves the diff and ref identity alongside `pr-context.json`. These files let later stages inspect deleted lines and tie source evidence to the same committed change. For standalone use, the next stage is `review-analyze`.

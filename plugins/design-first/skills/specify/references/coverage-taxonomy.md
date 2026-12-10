@@ -1,7 +1,7 @@
 # Coverage taxonomy
 
-Ten categories, four states, one stopping rule. Scored from the record at
-intake, then re-scored and printed after **every round**, even when nothing moved.
+Score all ten categories from the record at intake. After a reply, update the affected
+categories and dependencies, keeping the complete table in `tree.md`.
 
 Two jobs, both load-bearing: it decides *whether a clarifying round runs at all,
 and whether another does*, and it gives the critic a definition of "complete" that
@@ -77,8 +77,8 @@ they are two categories and not one with two names.
    the file if the count is missing.
 2. **`N/A` requires a stated reason.** *"Integration & dependencies — N/A: makes
    no network calls and reads no external data."* An unjustified `N/A` is a dodge.
-3. **The unquantified-adjective scan runs every round, across all categories.**
-   Any adjective whose truth you could not measure drops its category to Partial.
+3. **Check new or changed requirements for vague acceptance criteria.** A material outcome
+   without an observable success condition keeps its category Partial.
 
    The script matches a fixed word list. **The judgement is wider than the list:**
    the test is whether you could state the number that would settle it, not
@@ -99,10 +99,8 @@ Defer unresolved items with their dependencies, including a question for each
 Missing category. A critical gap keeps the result provisional even when no
 question can close it.
 
-**When more than a third of categories end as `Clear*`, say so plainly in the
-final report:** *"most of this spec is open questions — fuller input would
-close them, or a narrower feature."* Reporting it is not optional. A `Clear*`-heavy spec
-that reads as finished is the failure this taxonomy exists to prevent.
+In the report, give the actual gaps and the outcomes they affect. A deferral count alone
+cannot show how much work is blocked.
 
 The round cap overrides the stopping rule. When two rounds end with a category
 still Missing, it gets one deferred question of its own, `Q<n> <category>: not
@@ -112,11 +110,6 @@ that fuller input would close it.
 
 ## Scoring honestly
 
-The failure mode is not mis-scoring, it is **copying last round's table and
-nudging one row.** Two habits prevent it:
-
-- Score each category by naming the decision that is still unmade, in the note
-  under the table. If you cannot name one, it is not Partial — it is Clear.
-- A category that did not move in a round is either blocked behind a dependency
-  (say which) or genuinely done (score it Clear). "Still Partial" with no reason
-  is a scoring failure, not a coverage finding.
+Name the missing decision behind each Partial or Missing category. Carry its current
+evidence and dependency forward until an answer addresses it. Update any category affected
+by a new fact or changed priority.

@@ -4,11 +4,7 @@ When a scratchpad is resolved, it **transforms** from an investigation journal i
 
 ## Transformation Rules
 
-1. All "Failed Approaches" → **deleted entirely**
-2. Issue Description → **rewritten** as a clean 3–8 sentence past-tense narrative. Readable months later without debugging context.
-3. All ADRs → **promoted** to full format (Status, Context, Decision, Consequences, Alternatives)
-4. Edge cases → **confirmed and checked** (all boxes ticked)
-5. File → **moved** to `.scratchpads/resolved/`
+Before removing failed-attempt entries, account for each recorded “Actual insight.” Carry its supported lesson into the description or solution. If later evidence supersedes the lesson, record the correction and why. Use past tense and the confirmed fix. Preserve user-written plans and outstanding follow-ups under their existing heading or a Maintainer Notes section, with their original status and ownership. Only an actual architectural decision belongs under ADRs. Include its rationale, consequences and alternatives when grounded in the record. Keep the checked state of each test scenario. Consent to archive with an outstanding case leaves that case unchecked. Drop the Investigated list and retain Changed and Root Cause paths when supported.
 
 ## Template
 
@@ -19,15 +15,14 @@ When a scratchpad is resolved, it **transforms** from an investigation journal i
 resolved
 
 ## Description
-[3-8 sentences. Past tense. What the issue was and how it was resolved.
-Readable months later without debugging context.]
+[What happened, why, and how it was resolved. Include relevant lessons.]
 
 ## Solution
 [What was done to fix it. Direct, no false starts.]
 
 ## Edge Cases / Test Scenarios
 - [x] [Scenario 1: confirmed working]
-- [x] [Scenario 2: confirmed working]
+- [ ] [An outstanding scenario, if any]
 
 ## Related Files
 

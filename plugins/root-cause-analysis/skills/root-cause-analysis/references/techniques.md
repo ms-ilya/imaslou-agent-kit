@@ -1,99 +1,18 @@
-# RCA Techniques
+# Choosing an investigation technique
 
-Read this file during Phase 1 (Gather Evidence) for Full scope investigations.
+Choose a technique for the question still open. These examples show what a check can establish.
 
-## Quick Investigation Checklist (Standard Scope)
+| Question | Useful comparison | What it establishes |
+|---|---|---|
+| Did a release introduce the regression? | Run the same failing input against known good and affected revisions in isolation. If they differ, narrow to the relevant change and trace its effect. | The difference localizes the regression. Calling a particular commit causal requires connecting its change to the failing path. |
+| Why does a failure appear only in one environment? | Compare effective settings, dependency versions or input shapes for a failing run and a comparable healthy run. Vary the suspected difference alone where feasible. | If the outcome follows that difference, the mechanism gains support. If other conditions also changed, record the confounder. |
+| Why is a failure intermittent? | Compare event order in passing and failing traces. If possible, replay the distinguishing order under controlled conditions. | A forced ordering can demonstrate a race. A clean rerun alone says little about an intermittent cause. |
+| Why did the impact persist after the trigger cleared? | Align the initiating event, first user-visible failure and recovery signals. Trace queues, retries or dependent services only where the timeline points to them. | A backlog or retry policy may explain the duration even when another event initiated the failure. |
 
-Before moving to Phase 2, mentally verify you've considered factors beyond code:
+**5 Whys** helps when each answer raises a deeper question that changes the remedy. Stop or branch at the limit of the evidence. For example, a trace can show an item expired in a queue. Queue depth and arrival rate could distinguish a traffic burst from slowed processing. An absent queue alert could explain late detection if the timeline supports that link.
 
-- **Code:** Is the bug in the code itself, or in what calls it?
-- **Data:** Could data format, schema, or content cause this?
-- **Infrastructure:** Could config, environment, or resources cause this?
-- **Process:** Is this code path tested? Is there CI/monitoring coverage?
-- **People:** Is there a documentation gap that allowed this?
+**Fishbone analysis** helps when plausible explanations cross boundaries. Consider code, data, infrastructure, operating procedures or the information available to people at the time. Pursue branches that make different predictions. Explain the conditions people worked under and ground process-related findings in evidence.
 
-Skip categories that clearly don't apply. This is a mental check — no output needed.
+For a missing source at a service boundary, identify the request, time window and observation that would distinguish the remaining explanations. This gives the owner a specific question to answer.
 
----
-
-## Fishbone Diagram Categories (Full Scope)
-
-When investigating contributing factors, search across these categories systematically. Not all categories apply to every issue — skip irrelevant ones.
-
-```
-Main Problem: [The symptom being investigated]
-
-Code:
-  - Algorithm correctness
-  - Missing validation / error handling
-  - Race conditions / thread safety
-  - Missing edge case coverage
-  - Incorrect assumptions about input
-
-Data:
-  - Missing or stale data
-  - Schema mismatch
-  - Missing index / slow queries
-  - Data corruption or inconsistency
-  - Encoding / format issues
-
-Infrastructure:
-  - Resource exhaustion (CPU, memory, disk, connections)
-  - Network latency / timeouts
-  - Configuration drift between environments
-  - Dependency failures (external services, databases)
-  - Scaling limits
-
-Process:
-  - Missing or insufficient tests
-  - No monitoring / alerting for this failure mode
-  - Deployment without adequate review
-  - Missing documentation
-  - No environment parity (staging vs production)
-
-People:
-  - Knowledge gap (not individual blame — systemic gap)
-  - Missing onboarding / documentation
-  - Unclear ownership
-```
-
-### Grep Patterns per Category
-
-**Priority:** Always grep the actual error message text first — it's the highest-signal search. Then use these category patterns.
-
-Use these patterns when investigating each fishbone category:
-
-| Category | Grep Patterns |
-|----------|--------------|
-| **Code** | Function/class name from symptom, error message text, `throw`, `raise`, `catch`, `except`, `panic`, `async`, `await`, `Promise`, `race`, `mutex`, `lock`, `concurrent`, `deadlock`, `goroutine`, `thread` |
-| **Data** | `schema`, `migration`, `query`, `SELECT`, `INSERT`, `index`, `serialize`, `encode`, `decode` |
-| **Infrastructure** | `config`, `env`, `timeout`, `connection`, `pool`, `limit`, `resource`, `memory`, `cpu`, `docker`, `container`, `k8s`, `kubernetes`, `port`, `host`, `ssl`, `tls`, `cert` |
-| **Process** | `test`, `spec`, `ci`, `deploy`, `monitor`, `alert`, `coverage`, `.github/workflows` |
-| **Logging** | `log`, `logger`, `console.`, `print`, `debug`, `trace`, `span`, `metric`, `error`, `warn` |
-| **State** | `state`, `store`, `cache`, `session`, `global`, `singleton`, `shared`, `mutable` |
-
-### How to use in Claude Code or Codex
-
-For each relevant category, use the appropriate tools:
-- **Code:** Grep for the function/module involved, trace call chain with Read
-- **Data:** Check schema files, migration history, query patterns
-- **Infrastructure:** Check config files, resource limits, connection pool settings
-- **Process:** Glob for test files, check CI config, monitoring config
-- **People:** Check CONTRIBUTING.md, README, code comments for knowledge gaps
-- **Logging:** Grep for logging patterns to find existing instrumentation or gaps in observability
-- **State:** Grep for state patterns to identify shared mutable state, cache issues, or session problems
-
----
-
-## Systemic vs Individual Causes
-
-When determining root cause, always prefer the systemic interpretation:
-
-| Individual framing | Systemic framing | Why systemic is better |
-|-------------------|------------------|----------------------|
-| "Developer wrote a slow query" | "No query performance testing in CI" | Prevents recurrence by anyone |
-| "Wrong config was deployed" | "No config validation in deploy pipeline" | Catches all config errors |
-| "Edge case wasn't handled" | "No property-based or fuzz testing" | Catches classes of edge cases |
-| "Dependency wasn't updated" | "No automated dependency monitoring" | Catches all stale deps |
-
-The root cause should point to a **process, system, or structural gap** — something that can be fixed once to prevent a class of failures, not just this specific instance.
+These comparisons draw on [Google SRE's troubleshooting method](https://sre.google/sre-book/effective-troubleshooting/), [OpenAI's production investigation with Codex](https://developers.openai.com/blog/production-monitoring-with-codex), and [GitHub's analysis of a network partition and prolonged recovery](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/).

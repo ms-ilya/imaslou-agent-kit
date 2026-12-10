@@ -1,6 +1,6 @@
 ---
 name: review-cross-check
-description: Stage 3 of 4 — cross-file iOS/Swift checks of the extracted diff (duplicate functions, breaking API changes, SOLID) with parallel agents. Run review-extract first; review-all runs every stage.
+description: Check the extracted Swift change for cross-file duplication, contract breaks and design problems. Standalone stage of review-all.
 disable-model-invocation: true
 allowed-tools:
   - Read
@@ -8,81 +8,18 @@ allowed-tools:
   - Bash(jq *)
 ---
 
-## Load context explicitly
+# Check cross-file consequences
 
-**Runtime:** Before executing this workflow, read [runtime conventions](../../references/runtime.md). Resolve `<plugin-root>` and `<skill-dir>` from this file’s installed path; use the current host’s tools and invocation syntax.
+Use the [runtime conventions](../../references/runtime.md) for roles. Load `pr-context.json`, the matching `target.diff` and available per-file evidence from this run. A standalone call requires valid context in a local review directory. Stop if the directory or context is a symlink. Inspect the diff as well as extracted symbols, since multiline declarations and deletion-only changes can escape the index.
 
-Run this through the host's shell tool in the project directory:
+Choose work by the change it can establish. Cover these questions where applicable, reusing valid outputs from the same target:
 
-```bash
-jq -e '.changed_files | type == "array"' .ios-review-temp/pr-context.json
-```
+| Role and output | Evidence to investigate |
+|---|---|
+| `breaking-analyzer` → `breaking-analysis.json` | Changed or deleted APIs, protocol requirements, persisted models or decoding contracts. Trace the old contract into callers or stored data. |
+| `dry-analyzer` → `dry-analysis.json` | An introduced implementation may duplicate existing nontrivial behavior. Use a scoped search for the underlying operation, then compare semantics in both bodies. |
+| `solid-analyzer` → `solid-analysis.json` | A changed responsibility or dependency may force unrelated consumers to change, introduce coupling, or hide failed work. Identify the affected consumer or behavior. |
 
-If the file is absent, malformed, or the command fails, report the error and
-stop; run `review-extract` before this stage. A missing context is not an empty
-diff. No inline shell expansion is required from the host.
+Pass the relevant functions, types, signatures, diff and source at the reviewed revision. A routine declaration or name alone does not require three new agents. When a check has a concrete lead, delegate the independent investigations that add coverage, or perform the applicable role directly if delegation is unavailable and disclose that. If an earlier result already establishes the issue, carry it forward once. Keep the existing output filenames and `agent/status/findings` format for investigations performed. Report the reason for an inapplicable check or any missing coverage.
 
-## EXECUTION
-
-### 1. Load Context
-
-Count functions, types and signature changes from the context. If ALL counts are 0: report "No cross-file analysis needed (no new functions, types, or signature changes)" → exit.
-
-Extract detailed data as needed:
-
-```bash
-# Functions (name|file:line)
-jq -r '.changed_files[] | .path as $p | .new_symbols[] | select(.type == "function") | "\(.name)|\($p):\(.line)"' .ios-review-temp/pr-context.json
-```
-```bash
-# Types (name|file:line)
-jq -r '.changed_files[] | .path as $p | .new_symbols[] | select(.type != "function" and .type != "property") | "\(.name)|\($p):\(.line)"' .ios-review-temp/pr-context.json
-```
-```bash
-# Signature changes (method|old_sig|new_sig|file:line|change_type)
-jq -r '.signature_changes[] | "\(.method)|\(.old_signature)|\(.new_signature // "")|\(.file):\(.line)|\(.change_type)"' .ios-review-temp/pr-context.json
-```
-
-### 2. Resume
-
-`ls .ios-review-temp/` → check existing outputs.
-
-Skip agent if file exists: `dry-analysis.json` → dry-analyzer, `breaking-analysis.json` → breaking-analyzer, `solid-analysis.json` → solid-analyzer.
-
-If all exist: report "All cross-checks already complete" → exit.
-
-### 3. Spawn Agents
-
-Spawn ALL applicable agents (not already complete) concurrently up to the available worker limit:
-
-```
-Agent(subagent_type: "ios-comprehensive-review:dry-analyzer",
-     prompt: "NEW_FUNCTIONS:\n[list]\nOUTPUT_FILE: .ios-review-temp/dry-analysis.json")
-
-Agent(subagent_type: "ios-comprehensive-review:breaking-analyzer",
-     prompt: "SIGNATURE_CHANGES:\n[list]\nOUTPUT_FILE: .ios-review-temp/breaking-analysis.json")
-
-Agent(subagent_type: "ios-comprehensive-review:solid-analyzer",
-     prompt: "NEW_TYPES:\n[list]\nNEW_FUNCTIONS:\n[list]\nOUTPUT_FILE: .ios-review-temp/solid-analysis.json")
-```
-
-Spawn conditions:
-- New functions exist → dry-analyzer
-- Signature changes exist → breaking-analyzer
-- New types OR new functions exist → solid-analyzer
-
-Report: `Spawned N cross-check agents`
-
-### 4. Collect Results
-
-Subagents run in the background and each one reports back on its own when it finishes. Wait until every spawned agent has reported; use the host’s completion notifications or wait tool; do not busy-poll or read their transcripts. Their findings are in the output files, not in the reports.
-
-Then `ls .ios-review-temp/` and re-spawn once any agent whose output file is missing. One still missing after its second attempt is `failed`.
-
-### 5. Final Report
-
-```
-DRY: done/skipped/failed | Breaking: done/skipped/failed | SOLID: done/skipped/failed
-```
-
-**Next step:** Run `/ios-comprehensive-review:review-report`
+Use an absent output path or reuse the matching role's completed result. If a reserved path is occupied by a symlink, an unrecognized file or ambiguous partial output, preserve it and report that check as incomplete. For standalone use, give the status of each cross-file check and point to `review-report`.

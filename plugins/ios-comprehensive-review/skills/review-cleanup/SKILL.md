@@ -4,23 +4,9 @@ description: Remove the intermediate files in .ios-review-temp/ after review-rep
 disable-model-invocation: true
 allowed-tools:
   - Read
-  - "Bash(find .ios-review-temp -type f ! -name 'ios-review-report.md' -delete)"
+  - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/cleanup-review.sh)
 ---
 
-## EXECUTION
+# Clean up a finished review
 
-**Runtime:** Before executing this workflow, read [runtime conventions](../../references/runtime.md). Resolve `<plugin-root>` and `<skill-dir>` from this file’s installed path; use the current host’s tools and invocation syntax.
-
-1. **Verify report exists:**
-   ```bash
-   ls .ios-review-temp/ios-review-report.md
-   ```
-
-   If the file is missing: report "No report found. Run `/ios-comprehensive-review:review-report` first." → exit.
-
-2. **Remove intermediate files:**
-   ```bash
-   find .ios-review-temp -type f ! -name 'ios-review-report.md' -delete
-   ```
-
-3. **Report:** `Cleanup complete. Kept: .ios-review-temp/ios-review-report.md`
+Use the [runtime conventions](../../references/runtime.md) to locate the helper. Run `bash "<plugin-root>/scripts/cleanup-review.sh"`. It checks that the report matches the current results, each expected source has its assigned review, and every consequential finding has a verdict. It removes recognized intermediate artifacts and preserves the report, prior-run archives and unrelated files. If it refuses cleanup, report the reason and retain the evidence.

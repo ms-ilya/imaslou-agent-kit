@@ -44,23 +44,11 @@ Failed attempts stay visible. They form a map of dead ends so the AI does not re
 
 ## What it does
 
-The scratchpad guides what to do next. It answers two questions:
-1. Where NOT to go - failed approaches with reasons
-2. Where to go next - updated understanding, edge cases, plan to fix
-
-Every `/scratchpad:scratchpad` call runs a single automatic flow:
-
-```
-LOCATE → find or create the right scratchpad (Glob scan of .scratchpads/)
-READ   → re-read from disk (never trust in-memory — another session may have changed it)
-DIFF   → extract new findings from conversation (dedup against existing content via Grep)
-WRITE  → append to appropriate sections (Edit for updates, Write for new files)
-CONFIRM → brief summary of what changed
-```
+The skill opens the named or selected scratchpad and reads its current contents. Checking status or switching notes is read-only. On an update, the agent compares findings with the current record and edits the affected sections. An equivalent finding already recorded needs no write. The agent checks for conflicting changes before replacing or moving a file.
 
 ### What gets tracked
 
-- Failed approaches - what was tried, what happened, why it is wrong, actual insight (2-4 lines each)
+- Failed approaches - what was tried, what happened, why it is wrong, actual insight
 - Edge cases - living checklist that grows into the definition of "done"
 - Related files - investigated, changed, root cause
 - Architectural decisions - short decision records, expanded into full format when resolved
@@ -99,7 +87,7 @@ Intent is detected from natural language. No sub-commands to remember:
 
 Resolving a scratchpad rewrites it completely:
 - All failed approaches are removed (useful insights are saved first)
-- The issue description becomes a clean 3-8 sentence summary
+- The summary retains the confirmed fix and useful lessons. Outstanding tests keep their unchecked state even when the user approves archiving.
 - A solution section is populated from the successful fix
 - The file moves to `.scratchpads/resolved/`
 
@@ -119,8 +107,8 @@ Resolving a scratchpad rewrites it completely:
 | Read | Fetch scratchpad content from disk, read templates |
 | Edit | Append findings to existing scratchpads (preferred for updates) |
 | Write | Create new scratchpads, full resolve transformations |
-| Grep | Check if a finding is already recorded (dedup; `grep` through Bash where the session has no Grep tool) |
-| Bash | `git rev-parse --show-toplevel` (project root), `mv` (resolve/regress), `wc -l` (size check) |
+| Grep | Check if a finding is already recorded in a long note |
+| Bash | `git rev-parse --show-toplevel` (project root), `mv` (resolve/regress) |
 
 ## Output
 
@@ -134,15 +122,6 @@ Resolving a scratchpad rewrites it completely:
 ```
 
 File naming: `SP-<kebab-case-issue-name>.md` - The agent proposes the name, the user confirms.
-
-## Design principles
-
-1. One command - `/scratchpad:scratchpad` does everything; it understands intent from plain language
-2. Points forward - "don't go there" plus "try this instead"
-3. Failed approaches are protected - never changed during active debugging, only removed on resolve
-4. Clean resolve - becomes a 3-8 sentence solution summary
-5. Stays small - every word takes up AI context; auto-shrinks at 150+ lines
-6. Always re-reads from disk - never trusts memory, safe when multiple sessions run at once
 
 ## Inspiration
 

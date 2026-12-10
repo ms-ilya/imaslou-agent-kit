@@ -34,8 +34,8 @@ Read [runtime conventions](../../references/runtime.md) before starting.
 Load each section once, at the step that needs it. Run the bundled checks
 as shown, quoting each resolved path.
 
-Write the plan and tasks in the selected plan directory and the review packet
-in `<specdir>/.work/`. Only an explicit user decision can authorize amending
+Write the plan and tasks in the selected plan directory and its review packet
+in `<plan-dir>/.work/`. Only an explicit user decision can authorize amending
 the selected spec. For this skill the write scope is narrower than R17.
 Leave application code, other designs, ADRs and the glossary untouched.
 No implementation or estimates.
@@ -98,12 +98,10 @@ in place. Never move a plan aside or regenerate tasks from scratch.
 Read `<plugin-root>/skills/specify/references/task-slicing.md` and
 `<plugin-root>/skills/specify/references/plan-template.md`.
 
-For each change, follow a concrete input from its entry point to the producer
-and affected consumers. Search by symbols, route or data keys to find callers
-the interview missed. Open the relevant branches, fixtures, tests and project
-constraints. Recheck old citations and resolve discrepancies before relying
-on them. Stop once you can explain the contract and its failure cases or
-identify the specific evidence you lack.
+Trace each changed contract from an entry point to affected consumers and tests. Reuse
+earlier observations that still describe this revision. Check the cited branches, fixtures
+and constraints when inputs changed, evidence conflicts, or a gap could alter the plan.
+Stop once the contract, failure cases and remaining unknowns are clear.
 
 Record this in the plan's `## Contracts and verification`. Cite opened locations
 as project-relative `path:line`. Separate observed behavior, inferred effects
@@ -143,10 +141,8 @@ ask whether the promise may change using the host's question tool or chat.
 
 ### Slice against the saved revision
 
-Before writing, explain the proposed slices in a short paragraph. Check
-coverage and exclusions (R18), quoted conditions or enabling work (R19),
-and the reversal cost of each technical choice left open by the spec (R21).
-Honor all implementation constraints. M1 must cover exactly P1. If the
+Put the proposed slices and their dependencies in the plan. Apply R18–R21 and honor all
+implementation constraints. M1 must cover exactly P1. If the
 stories have no priorities, plan one milestone and report that the spec
 left the split open.
 
@@ -173,8 +169,8 @@ be able to find a first change, its contract and how to demonstrate success.
 
 For an **existing plan**, compare the prior statements and scenarios with
 the saved spec before editing any task, including after an approved amendment.
-Check each affected consumer against its caller and tests. When a changed
-producer leaves a consumer's contract intact, record the evidence using the
+Use the contract evidence gathered in Phase 8. When a changed producer leaves a consumer's
+contract intact, record that evidence using the
 template's one-use `Unchanged` line. Then run the comparison below. For a
 **first plan**, run it after writing the map and all new tasks.
 
@@ -209,11 +205,11 @@ assume an answer. Keep independent work available. After a resolution remove
 only that reason, then recalculate waits. If scope remains unknown, report
 the missing evidence and withhold a readiness claim.
 
-Leave the `## Task graph` table empty at first — it is **generated**, never hand
-written. Then:
+The graph is generated from the task files. On a new plan, `--replan` above already
+generated it. Regenerate only if graph inputs changed afterward. Then run the full plan
+check before review.
 
 ```
-bash "<plugin-root>/scripts/make-progress.sh" "<plan-dir>" --spec "<spec>"
 bash "<plugin-root>/scripts/check-plan.sh" "<plan-dir>" --spec "<spec>" --repo-root .
 ```
 
@@ -278,19 +274,19 @@ first reply after checking them against the current files.
 
 ## Phase 11 — REPORT
 
-Reopen the saved spec and task files. Confirm that the only writes were
-authorized design artifacts and that new tasks have no checked actions or
-execution claims. Compare previous results and unrelated task files with
-their original contents. Run the final gates from the project root.
+Confirm the write set and preserved execution records against the initial state. Reuse the
+spec check if the saved spec and record match the checked inputs. If either changed, or
+their identity is uncertain, repeat the spec check and resolve the difference. Use the
+final read-only graph check and full packet-bound gate on the saved plan from the project
+root.
 
 ```
-bash "<plugin-root>/scripts/check-spec.sh" "<spec>" --tree "<specdir>/tree.md"
-bash "<plugin-root>/scripts/make-progress.sh" "<plan-dir>" --spec "<spec>"
 bash "<plugin-root>/scripts/make-progress.sh" "<plan-dir>" --spec "<spec>" --check
 bash "<plugin-root>/scripts/check-plan.sh" "<plan-dir>" --spec "<spec>" --repo-root . --review-packet "<latest reviewed packet for this plan>"
 ```
 
-The packet check covers the entire rendered packet and the saved inputs,
+If the graph is stale, reconcile the change before regenerating it from the task files. The
+packet check covers the entire rendered packet and the saved inputs,
 including task edits outside the graph. If the packet is missing, invalid
 or stale, reconcile the inputs and use a fresh packet and review if a pass
 remains. Keep previously reviewed packets intact. If no review applies to

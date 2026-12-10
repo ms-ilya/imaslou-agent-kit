@@ -18,7 +18,8 @@ Write the draft to `<specdir>/spec.draft.md`. `spec.md` is never written by
 hand: Phase 7 renames the draft, so the spec that ships is the file that was
 checked and critiqued.
 
-Before drafting, re-open the active decisions and their sources. Apply each
+Draft from the active decisions and their sources. Reopen any source whose support is
+unclear or has changed. Apply each
 answer to every affected requirement, exclusion and scenario. For an amendment
 retain superseded decisions and reasons in the record's history. Update the
 same behavior under its existing ID and leave unrelated IDs untouched.
@@ -155,9 +156,7 @@ nowhere.
 Counted cost (R6, R11): clarifying rounds, from `Round` in the record, and
 critic passes, from the critique files.
 
-When more than a third of categories ended `Clear*`, or any ended Missing, say
-so plainly: *"most of this spec is open questions — fuller input would close
-them, or a narrower feature."*
+Explain which outcomes remain provisional and what evidence would settle them.
 
 If the user wants a one-page summary for an issue, write it inline from the
 spec.

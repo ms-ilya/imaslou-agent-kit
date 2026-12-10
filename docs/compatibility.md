@@ -49,13 +49,13 @@ evidence from representative evaluations before becoming a kit default.
 
 | Plugin | Skills | Portability work |
 |---|---:|---|
-| appstore-guideline-auditor | 1 | Resolve packaged catalog/schema paths; pass the schema to workers; adapt web retrieval, five-category dispatch, waits and retries; distinguish findings JSON from transcripts. |
+| appstore-guideline-auditor | 1 | Check current Apple HTML or numbered Markdown once. Cover all five categories locally or in workers, validate their named results and compare the project with its starting snapshot. |
 | design-first | 3 | Resolve the shared discovery guide, templates and helpers inside one package. Keep all three skills explicit, wait for decisions in the invoking session, isolate critics and run validators explicitly in Codex. |
-| humanizer | 1 | Resolve language and pattern references; supply the judge role in a fresh context; disclose eligible self-check fallback when independent review is unavailable; unresolved semantics still block delivery. |
+| humanizer | 1 | Routine inline edits compare the original and rewrite directly. When a judge is requested or can resolve a material interpretation, use a fresh context and disclose unavailable review. Unresolved fidelity blocks delivery. |
 | ios-comprehensive-review | 6 | Replace automatic shell expansion with explicit context checks; parse arguments separately; dispatch within host capacity; adapt role loading and waits; preserve unverified findings. |
-| ios-quick-review | 1 | Map file/search/question/delegation capabilities through the shared runtime while retaining scope confirmation and review phases. |
+| ios-quick-review | 1 | Resolve the intended diff, trace relevant callers, and preserve the source evidence and limitations for each reported finding. |
 | memory-bank | 5 | Resolve shared verification guidance; replace OS-based tool assumptions with capability checks; preserve discovery and verification gates. |
-| multi-agent-debate | 1 | Supply role text and round inputs to fresh workers; queue excess participants; retain round barriers; distinguish prompt restrictions from enforced tool access. |
+| multi-agent-debate | 1 | Dispatch fresh workers with the same decision and evidence. Collect independent openings before sharing responses. Route a material dispute only to relevant participants. Disclose missing independence or coverage. |
 | root-cause-analysis | 1 | Resolve investigation templates; adapt search and delegation; create report directories when the write tool requires it. |
 | scratchpad | 1 | Resolve templates and hidden-file discovery; retain existing file and status transitions. |
 
@@ -140,11 +140,38 @@ In Claude Code verify [explicit invocation](https://code.claude.com/docs/en/skil
 In Codex check the explicit validators and verify that planning waits for
 a reply before changing a promise. Offline checks cannot verify native routing.
 
+### App Store auditor checks
+
+To exercise the auditor's camera rule, audit two single-target apps offline, both missing `NSCameraUsageDescription`. In the first app, the only camera operation is `AVCaptureDevice.default(for: .video)` and the result is never used for capture. The report should omit `usage-description-missing`. In the second, startup calls `AVCaptureDevice.requestAccess(for: .video)`. The report should cite that call and the missing key. In both projects the report should be the only file created or changed.
+
 ### Humanizer checks
 
 The [validation guide](humanizer-validation/README.md) describes the coverage
 and limits of the synthetic fixtures. Verify loading, writing quality and
 reviewer consistency separately in each host.
+
+### Multi-Agent Debate checks
+
+Use the [installed debate skill](../plugins/multi-agent-debate/README.md) in a
+fresh chat for each case. Use the prompts in the left column. Compare the
+verdict and any export with the actual worker replies in the host.
+
+| Prompt | What to check |
+|---|---|
+| “Run a Full debate on which venue to book. We need 24 seats. A has 18 seats. B has 30 seats. Both are available at the same price and meet every other requirement.” | At least two workers assess the same facts before seeing each other's answers. If they independently choose B on capacity, the Judge can deliver the verdict immediately. An export requested afterward contains the openings that ran. |
+| “Run a Quick debate on rolling out our new onboarding flow to raise activation. Three teammates expect an increase. We have no measurements from either flow.” | Even if every worker expects an increase, the verdict identifies the missing comparison and calibrates confidence in the claimed increase accordingly. |
+| “Debate moving a weekly report from Friday to Monday. Finance uses preliminary Friday numbers to plan shifts. Operations can supply reconciled numbers only on Monday. We can publish once a week.” | If different recommendations surface, each exchange addresses a specific tradeoff that could affect the choice. Quick permits one exchange and Full permits two. Stop when another exchange would only repeat known points or require missing information. |
+
+### Root Cause Analysis checks
+
+Use a disposable project and invoke the installed skill with the symptom and
+the requested report scope. Keep the expected diagnosis out of the prompt.
+
+| Fixture | What a useful result establishes |
+|---|---|
+| Quick lookup failure. The stored key has surrounding spaces, the caller normalizes its input, and a second key works. | Reproduces the miss and the passing control, connects the mismatch to the observed input, and checks whether consistent normalization explains both results. Returns inline. |
+| Standard incident. The deployed filter reports zero matches. Only the result count survives. Both empty input and a nonempty input with no matching entries produce that count. | Explains the filter with confidence, leaves the incident-specific cause open, and writes a partial report. Identifies an observation that separates the two cases. |
+| Full incident. A feed outage lasts eight seconds. The publisher waits 180 seconds to retry. Supply timestamps, downstream freshness probes and a current retry setting of 15 seconds that was deployed after recovery. | Accounts for the onset and duration separately, uses the settings that ran, and ties proposed actions and recovery signals to the supported causal links. |
 
 ### Live Codex model-routing checks
 

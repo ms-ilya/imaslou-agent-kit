@@ -2,11 +2,16 @@
 # ABOUTME: Prints the critical and warning findings that have no verdict yet, one JSON object per line, for the finding-verifier agents.
 
 set -euo pipefail
+source "$(dirname "$0")/review-artifacts.sh"
 
 DIR=".ios-review-temp"
+if [[ -L "$DIR" || ! -d "$DIR" || -L "$DIR/pr-context.json" || ! -f "$DIR/pr-context.json" ]]; then
+    echo "Expected a local review directory and context" >&2
+    exit 1
+fi
 
 shopt -s nullglob
-FINDING_FILES=("$DIR"/review-*.json "$DIR"/*-analysis.json)
+FINDING_FILES=("$DIR"/review-*.json "$DIR"/{dry,breaking,solid}-analysis.json)
 VERDICT_FILES=("$DIR"/verdicts-*.json)
 
 # An agent that was cut off can leave a file that is not valid JSON. It is
@@ -14,7 +19,8 @@ VERDICT_FILES=("$DIR"/verdicts-*.json)
 readable() {
     local file
     for file in "$@"; do
-        if jq -e 'type == "object"' "$file" >/dev/null 2>&1; then
+        [[ -e "$file" || -L "$file" ]] || continue
+        if is_review_result "$file"; then
             printf '%s\n' "$file"
         else
             echo "findings-worklist: skipped unreadable $(basename "$file")" >&2
@@ -31,7 +37,7 @@ while IFS= read -r file; do VERDICTS+=("$file"); done < <(readable ${VERDICT_FIL
 
 JUDGED='[]'
 if [ ${#VERDICTS[@]} -gt 0 ]; then
-    JUDGED=$(jq -s '[.[] | .verdicts // [] | .[].id]' "${VERDICTS[@]}")
+    JUDGED=$(jq -L "$(dirname "$0")" -s 'include "verdicts"; [.[] | recorded_verdicts | .id]' "${VERDICTS[@]}")
 fi
 
 # The id is the findings file name plus the finding's position in it. A verifier

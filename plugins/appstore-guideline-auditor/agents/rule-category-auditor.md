@@ -4,7 +4,7 @@ description: >-
   Applies one rule category's detection patterns from the App Store guideline
   catalogue against pre-collected project context, and writes schema-valid
   findings to a file. Read-only with respect to the audited project. Used
-  exclusively by the appstore-audit skill, once per rule category.
+  by the appstore-audit skill for category work that benefits from delegation.
 tools: Read, Grep, Glob, Write
 maxTurns: 30
 ---
@@ -37,7 +37,7 @@ Never write, edit or create anything inside the project you are auditing.
 | `PROJECT_FILE` | what the project holds that is tied to no target: `project` (its root, which every path is relative to), `sources`, `package_manifests`, `all_privacy_manifests` |
 | `GUIDANCE_FILE` | detection prose and non-compliant/compliant pairs, one section per rule |
 | `OUTPUT_FILE` | where to write your findings — outside the project |
-| `CITATION_STATE` | per source, its state on this run: verified, retrieved or unverified |
+| `CITATION_STATE` | checked guideline status and any drifted rule IDs, plus the policy pages retrieved for each topic or storefront |
 
 These are everything you are given. A reference elsewhere to "the context"
 means the target file for a per-target value and `PROJECT_FILE` for a
@@ -63,7 +63,7 @@ a list of `clauses`. A clause states a `kind`, usually a `file_class`, and
 2. `all_of` needs every clause to hold. `any_of` needs one.
 3. Read every clause's `note` before you emit. A note is a false-positive
    carve-out, and it is there because someone already got this wrong.
-4. If the rule does not match, emit nothing. Silence is a result.
+4. A false clause rules out an `all_of` match. A true clause establishes an `any_of` match. If unread evidence still determines the result, record the rule under `withheld`, including for a required positive match. Omit a rule once its conditions establish that it does not apply.
 
 **Source files are not attributed to targets.** `PROJECT_FILE` lists every
 source file once; the collector does not read which target compiles which file.
@@ -169,8 +169,11 @@ how the carve-out gets written.
   resolved by deleting the entitlement **or** by registering for notifications,
   and which is right depends on intent you cannot read. Picking one silently is
   a defect.
-- `citations` — copy `CITATION_STATE` verbatim. You do not decide whether a
-  source was verified; the run does.
+- `citations` — use this run's status for the sources supporting this rule.
+  Put rules flagged for citation drift in `withheld`. For a regional or dated
+  rule, include a policy citation. Mark it `retrieved` and name the applicable
+  page in `detail` when the parent retrieved it, or `unverified` when the
+  evidence for this topic or storefront is missing.
 - `applies_to` — copy it from the rule when the rule carries it. A regional or
   dated requirement that loses its scope reads as universal.
 

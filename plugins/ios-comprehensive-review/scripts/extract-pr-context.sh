@@ -1,10 +1,10 @@
 #!/bin/bash
 # ABOUTME: Extracts PR or branch context and outputs minimal JSON with line ranges.
 
-set -e
+set -eo pipefail
 
 OUTPUT_DIR=".ios-review-temp"
-OUTPUT_FILE="$OUTPUT_DIR/pr-context.json"
+RESUME=false
 
 # Parse arguments: PR mode or branch mode
 MODE=""
@@ -14,6 +14,10 @@ BASE_BRANCH=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --resume)
+            RESUME=true
+            shift
+            ;;
         --base)
             BASE_BRANCH="$2"
             shift 2
@@ -23,7 +27,7 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         *)
-            if [ -z "$MODE" ] && [[ "$1" =~ ^[0-9]+$ ]]; then
+            if [ -z "$MODE" ] && [[ "$1" =~ ^[1-9][0-9]*$ ]]; then
                 MODE="pr"
                 PR_NUMBER="$1"
             else
@@ -38,30 +42,53 @@ while [ $# -gt 0 ]; do
 done
 
 # Determine mode
-if [ -n "$BASE_BRANCH" ]; then
+if [[ -n "$BASE_BRANCH" && "$MODE" != "pr" ]]; then
     MODE="branch"
-elif [ "$MODE" != "pr" ]; then
+elif [[ "$MODE" != "pr" || -n "$BASE_BRANCH" || -n "$HEAD_BRANCH" ]]; then
     echo "Usage: $0 <pr_number>" >&2
     echo "       $0 --base <base_branch> [--branch <head_branch>]" >&2
     exit 1
 fi
 
+if [[ -L "$OUTPUT_DIR" ]]; then echo "Review directory is a symlink" >&2; exit 1; fi
 mkdir -p "$OUTPUT_DIR"
+STAGING=$(mktemp -d "$OUTPUT_DIR/.extract.XXXXXX")
+trap 'rm -rf -- "$STAGING"' EXIT
+OUTPUT_FILE="$STAGING/pr-context.json"
 
 # Fetch metadata based on mode
 if [ "$MODE" = "pr" ]; then
-    META=$(gh pr view "$PR_NUMBER" --json number,title,author,headRefName,baseRefName)
+    META=$(gh pr view "$PR_NUMBER" --json number,title,author,headRefName,baseRefName,baseRefOid,headRefOid)
     TITLE=$(echo "$META" | jq -r '.title')
     AUTHOR=$(echo "$META" | jq -r '.author.login')
     HEAD=$(echo "$META" | jq -r '.headRefName')
     BASE=$(echo "$META" | jq -r '.baseRefName')
+    HEAD_OID=$(jq -er '.headRefOid | select(length > 0)' <<< "$META")
+    BASE_OID=$(jq -er '.baseRefOid | select(length > 0)' <<< "$META")
 else
     # Branch mode: derive metadata from git
     HEAD="${HEAD_BRANCH:-$(git rev-parse --abbrev-ref HEAD)}"
     BASE="$BASE_BRANCH"
+    HEAD_OID=$(git rev-parse --verify --end-of-options "$HEAD^{commit}")
+    BASE_OID=$(git rev-parse --verify --end-of-options "$BASE^{commit}")
     AUTHOR=$(git config user.name 2>/dev/null || echo "unknown")
-    COMMIT_COUNT=$(git rev-list --count "$BASE".."$HEAD" 2>/dev/null || echo "0")
+    COMMIT_COUNT=$(git rev-list --count "$BASE_OID..$HEAD_OID")
     TITLE="Branch review: $HEAD → $BASE ($COMMIT_COUNT commits)"
+fi
+
+# Resume only a published snapshot for this exact review target. The last
+# file installed by extraction is pr-context.json. Legacy runs lack the refs.
+if "$RESUME" && [[ -f "$OUTPUT_DIR/pr-context.json" && -f "$OUTPUT_DIR/target.diff" && -f "$OUTPUT_DIR/target.json" &&
+                    ! -L "$OUTPUT_DIR/pr-context.json" && ! -L "$OUTPUT_DIR/target.diff" && ! -L "$OUTPUT_DIR/target.json" ]] &&
+   jq -en --slurpfile ctx "$OUTPUT_DIR/pr-context.json" --slurpfile refs "$OUTPUT_DIR/target.json" \
+       --argjson pr "$PR_NUMBER" --arg base "$BASE" --arg head "$HEAD" --arg b "$BASE_OID" --arg h "$HEAD_OID" \
+       --arg patch "$(cksum < "$OUTPUT_DIR/target.diff")" --arg context "$(cksum < "$OUTPUT_DIR/pr-context.json")" \
+       '$ctx[0] | .pr_number == $pr and .base_branch == $base and .head_branch == $head and
+        (.changed_files | type == "array") and (.signature_changes | type == "array") and
+        $refs[0].base == $b and $refs[0].head == $h and
+        $refs[0].patch_checksum == $patch and $refs[0].context_checksum == $context' >/dev/null; then
+    echo "Resuming captured review: $BASE_OID...$HEAD_OID"
+    exit 0
 fi
 
 # Initialize arrays
@@ -166,15 +193,30 @@ output_file() {
     fi
 }
 
+# Keep the patch for removed lines and for checkouts that differ from the
+# reviewed revision. A failed producer must never parse as a clean diff.
+PATCH="$STAGING/target.diff"
+if [ "$MODE" = "pr" ]; then
+    gh pr diff "$PR_NUMBER" > "$PATCH"
+    CURRENT_REFS=$(gh pr view "$PR_NUMBER" --json baseRefOid,headRefOid)
+    jq -e --arg b "$BASE_OID" --arg h "$HEAD_OID" '.baseRefOid == $b and .headRefOid == $h' \
+        <<< "$CURRENT_REFS" >/dev/null || { echo "PR changed during extraction" >&2; exit 1; }
+else
+    git -c core.quotePath=false diff --src-prefix=a/ --dst-prefix=b/ --no-color --no-ext-diff --no-textconv "$BASE_OID...$HEAD_OID" -- > "$PATCH"
+fi
+
 # Process diff line by line
 while IFS= read -r line || [ -n "$line" ]; do
     # New file header
-    if [[ "$line" =~ ^diff\ --git\ a/(.+)\ b/(.+)$ ]]; then
-        flush_deleted_func
-        output_file
-
+    if [[ "$line" == "diff --git "* ]]; then
+        if [[ ! "$line" =~ ^diff\ --git\ a/(.+)\ b/(.+)$ ]]; then
+            echo "Cannot index this diff path: $line" >&2
+            exit 1
+        fi
         A_PATH="${BASH_REMATCH[1]}"
         B_PATH="${BASH_REMATCH[2]}"
+        flush_deleted_func
+        output_file
 
         CURRENT_FILE="$B_PATH"
         CURRENT_LINES=()
@@ -294,13 +336,7 @@ while IFS= read -r line || [ -n "$line" ]; do
         ((CURRENT_LINE_NUM++)) || true
         continue
     fi
-done < <(
-    if [ "$MODE" = "pr" ]; then
-        gh pr diff "$PR_NUMBER"
-    else
-        git diff "$BASE"..."$HEAD"
-    fi
-)
+done < "$PATCH"
 
 # Flush any pending deleted function and output last file
 flush_deleted_func
@@ -340,6 +376,16 @@ jq -n \
         changed_files: $changed_files,
         signature_changes: $signature_changes
     }' > "$OUTPUT_FILE"
+
+jq -n --arg base "$BASE_OID" --arg head "$HEAD_OID" \
+    --arg patch "$(cksum < "$PATCH")" --arg context "$(cksum < "$OUTPUT_FILE")" \
+    '{base: $base, head: $head, patch_checksum: $patch, context_checksum: $context}' > "$STAGING/target.json"
+
+# Commit the new context last. Until extraction succeeds the prior run is
+# intact, and no new context is visible together with old findings/verdicts.
+bash "$(dirname "$0")/cleanup-review.sh" replace
+mv "$STAGING/target.diff" "$STAGING/target.json" "$OUTPUT_DIR/"
+mv "$OUTPUT_FILE" "$OUTPUT_DIR/pr-context.json"
 
 # Output summary
 FILE_COUNT=$(echo "$CHANGED_FILES_JSON" | jq 'length')

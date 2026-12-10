@@ -23,22 +23,22 @@
     {
       "name": "multi-agent-debate",
       "source": "./plugins/multi-agent-debate",
-      "description": "Structured multi-agent debate that spawns parallel LLM agents for adversarial analysis and synthesis."
+      "description": "Compares independent assessments of a decision, tests disagreements that could change the answer, and gives a recommendation with calibrated confidence."
     },
     {
       "name": "ios-quick-review",
       "source": "./plugins/ios-quick-review",
-      "description": "Efficient multi-pass iOS/Swift code review for commits or uncommitted changes."
+      "description": "Review Swift and iOS changes for actionable regressions, tracing affected callers and reporting findings with source evidence."
     },
     {
       "name": "root-cause-analysis",
       "source": "./plugins/root-cause-analysis",
-      "description": "Systematic root cause analysis using 5 Whys, fishbone diagrams, and structured RCA reports."
+      "description": "Traces software failures to their causes and reports the evidence, confidence and remaining questions."
     },
     {
       "name": "humanizer",
       "source": "./plugins/humanizer",
-      "description": "Rewrite or audit English/Russian prose with meaning and voice preservation and bounded editorial verification."
+      "description": "Rewrite or audit English and Russian prose while preserving meaning, voice and protected text. Get an independent review when a consequential interpretation needs one."
     },
     {
       "name": "appstore-guideline-auditor",

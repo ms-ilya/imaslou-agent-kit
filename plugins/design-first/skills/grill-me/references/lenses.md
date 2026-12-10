@@ -5,7 +5,7 @@ zero-question finish. Use the prompts to look for evidence. Only ask the user
 when a decision remains. Close with integration and readiness checks.
 
 Each finding goes back to the user as a statement with a default they can accept.
-It becomes a question only when it passes the three tests in `SKILL.md` step 4.
+It becomes a question only when it passes the material-question test in `SKILL.md`.
 
 A lens draws on three kinds of knowledge, and the user has to be able to tell
 which one a finding came from:
@@ -29,9 +29,8 @@ which one a finding came from:
 
 ## Premise challenge
 
-**When it pays:** step 3 already ran the short form. Come back to it when that
-check was waved through without a reason, or the answers since have weakened the
-case. If the task should not exist, every later question is wasted.
+**When it pays:** The original premise lacks support, or new evidence puts it in doubt. If
+the task should not exist, every later question is wasted.
 
 - What happens if this is not done at all?
 - What is the smallest version that would still be worth having?

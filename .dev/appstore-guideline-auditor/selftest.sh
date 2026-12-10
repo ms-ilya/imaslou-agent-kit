@@ -286,6 +286,36 @@ out="$(bash "$SCRIPTS/check-catalogue.sh" --guideline-text "$GL" 2>&1)"
 assert_has "every citation resolves against the text" "CATALOGUE OK" "$out"
 assert_has "the citation layer ran"                   "guideline citation(s) checked" "$out"
 
+# Apple's HTML uses nested list items for clauses such as 5.1.1(i).
+python3 - "$GL" "$ROOT/guidelines.html" <<'PY'
+import pathlib, re, sys
+numbers = re.findall(r'^- \*\*(\d+(?:\.\d+)*) ', pathlib.Path(sys.argv[1]).read_text(), re.M)
+items = []
+for number in numbers:
+    nested = '<ul><li><strong>(i)</strong> Intentionally omitted.</li></ul>' if number == '5.1.1' else ''
+    items.append(f'<li><span></span><strong>{number}</strong> Available.{nested}</li>')
+pathlib.Path(sys.argv[2]).write_text('<html><main><ul>' + ''.join(items) + '</ul></main></html>')
+PY
+out="$(bash "$SCRIPTS/check-catalogue.sh" --guideline-text "$ROOT/guidelines.html" 2>&1)"
+assert_has "HTML checks citations without retiring the parent of an omitted clause" "guideline citation(s) checked" "$out"
+assert_has "all parent citations resolve in the HTML" "CATALOGUE OK" "$out"
+if python3 -B - "$SCRIPTS/lib" "$ROOT/guidelines.html" <<'PY'
+import pathlib, sys
+sys.path.insert(0, sys.argv[1])
+from check_catalogue import build_index, check_guidelines, Report
+index = build_index(pathlib.Path(sys.argv[2]).read_text())
+assert index['5.1.1(i)']['omitted'] and not index['5.1.1']['omitted']
+report = Report()
+check_guidelines([({'guideline': '5.1.1(ix)'}, 'fixture')], index, report)
+assert report.failures and report.failures[0][0] == 'wrong-citation'
+PY
+then ok "omitted and absent subclauses are distinguished from their parent"
+else bad "subclause citation check"
+fi
+sed 's#</main>.*##' "$ROOT/guidelines.html" > "$ROOT/partial.html"
+out="$(bash "$SCRIPTS/check-catalogue.sh" --guideline-text "$ROOT/partial.html" 2>&1)"
+assert_has "a truncated HTML response cannot verify citations" "citations NOT verified" "$out"
+
 RETIRED="$ROOT/retired.md"
 python3 -c "
 import sys
@@ -322,13 +352,23 @@ mk drifted '{"category":"legal","status":"completed","checklist":[],"findings":[
 mk manual '{"category":"legal","status":"completed","checklist":[],"findings":[{"rule":"privacy-policy-url-absent","guideline":"5.1.1","severity":"critical","verifiability":"PROVEN","target":"App","file":"App","absence":true,"issue":"No privacy policy URL was found","evidence":"nothing","resolutions":["Add a privacy policy URL"],"citations":[{"source":"catalogue","state":"unverified"}]}]}'
 mk noline '{"category":"legal","status":"completed","checklist":[],"findings":[{"rule":"app-transport-security-disabled","guideline":"5.1.1","severity":"warning","verifiability":"PROVEN","target":"App","file":"App/Info.plist","absence":false,"issue":"Arbitrary loads are allowed","evidence":"NSAllowsArbitraryLoads = true","resolutions":["Remove NSAllowsArbitraryLoads"],"citations":[{"source":"guidelines","state":"verified"}]}]}'
 
-expect() {  # expect <name> <file> <pass|refuse>
-  if bash "$SCRIPTS/validate-findings.sh" "$ROOT/$2.json" >/dev/null 2>&1; then got=pass; else got=refuse; fi
-  [ "$got" = "$3" ] && ok "$1" || bad "$1" "expected $3, got $got"
+expect() {  # expect <name> <file> <pass|refuse> [--guideline-text <path>]
+  local label="$1" file="$ROOT/$2.json" expected="$3" got
+  shift 3
+  if bash "$SCRIPTS/validate-findings.sh" "$@" "$file" >/dev/null 2>&1; then got=pass; else got=refuse; fi
+  [ "$got" = "$expected" ] && ok "$label" || bad "$label" "expected $expected, got $got"
 }
-expect "a well-formed finding is accepted"          good     pass
-expect "an invented rule id is refused"             invented refuse
-expect "a drifted guideline and severity is refused" drifted  refuse
+expect "a numbered finding verified against the complete text is accepted" good pass --guideline-text "$GL"
+expect "an offline run cannot claim a verified guideline" good refuse
+expect "a partial text cannot establish a verified guideline" good refuse --guideline-text "$CUT"
+expect "an omitted clause cannot establish a verified guideline" good refuse --guideline-text "$RETIRED"
+sed 's/5\.1\.1 Clause 5\.1\.1/5.9.9 Clause 5.9.9/' "$GL" > "$ROOT/renumbered.md"
+expect "a missing clause cannot establish a verified guideline" good refuse --guideline-text "$ROOT/renumbered.md"
+sed 's/"verified"/"unverified"/' "$ROOT/good.json" > "$ROOT/offline.json"
+expect "an offline run accepts a finding with an unverified guideline" offline pass
+expect "a partial text allows unverified findings" offline pass --guideline-text "$CUT"
+expect "an invented rule id is refused"             invented refuse --guideline-text "$GL"
+expect "a drifted guideline and severity is refused" drifted  refuse --guideline-text "$GL"
 expect "a MANUAL rule emitted as a finding is refused" manual refuse
 expect "PROVEN without a line is refused"           noline   refuse
 
@@ -341,16 +381,48 @@ expect "a note written into status is refused"       statusnote refuse
 # that state the only words left for it are verified, which it is not, and
 # unverified, which says it was never fetched.
 mk retrieved '{"category":"legal","status":"completed","checklist":[],"findings":[{"rule":"privacy-manifest-absent","guideline":"5.1.1","severity":"critical","verifiability":"PROVEN","target":"App","file":"App","absence":true,"issue":"No privacy manifest in this target","evidence":"no PrivacyInfo.xcprivacy anywhere in the project","resolutions":["Add a PrivacyInfo.xcprivacy to the App target"],"citations":[{"source":"guidelines","state":"verified"},{"source":"policy","state":"retrieved"}]}]}'
-expect "a retrieved policy source is accepted"       retrieved pass
+expect "a retrieved policy source is accepted"       retrieved pass --guideline-text "$GL"
+
+mk anchorless '{"category":"design","status":"completed","checklist":[{"rule":"age-rating-questionnaire-unanswered","guideline":null,"severity":"critical","verifiability":"MANUAL","item":"Confirm completion of the age-rating questionnaire.","why_manual":"The responses are supplied in App Store Connect.","applies_to":{"effective":"2026-09-01"},"citations":[{"source":"guidelines","state":"verified"},{"source":"policy","state":"retrieved"}]}],"findings":[]}'
+expect "an anchorless policy cannot claim a verified guideline" anchorless refuse --guideline-text "$GL"
+sed 's/{"source":"guidelines","state":"verified"},//' "$ROOT/anchorless.json" > "$ROOT/policy-only.json"
+expect "the same anchorless policy can cite its retrieved policy source" policy-only pass --guideline-text "$GL"
+
+mk regional '{"category":"business","status":"completed","checklist":[{"rule":"brazil-alternative-payment-terms","guideline":"3.1.1","severity":"warning","verifiability":"MANUAL","item":"Confirm eligibility for Brazilian payment terms.","why_manual":"The developer must confirm their terms in App Store Connect.","applies_to":{"storefronts":["BR"],"effective":"2026-06-01"},"citations":[{"source":"policy","state":"unverified"}]}],"findings":[]}'
+expect "a scoped policy item can disclose unavailable evidence" regional pass
+sed 's/"BR"/"US"/' "$ROOT/regional.json" > "$ROOT/wrong-storefront.json"
+expect "a policy item cannot change the applicable storefront" wrong-storefront refuse
+sed 's/"policy"/"guidelines"/' "$ROOT/regional.json" > "$ROOT/no-policy-state.json"
+expect "a guideline citation cannot replace required policy evidence" no-policy-state refuse
+sed 's/"unverified"/"verified"/' "$ROOT/regional.json" > "$ROOT/verified-policy.json"
+expect "policy evidence cannot be graded as verified" verified-policy refuse
 
 # A category whose agent wrote nothing has no file. Named, it is refused; the
 # skill names all five for that reason.
 expect "a findings file that does not exist is refused" never-written refuse
 
+mk findings-legal '{"category":"safety","status":"completed","checklist":[],"findings":[]}'
+expect "a duplicated category cannot stand in for the missing one" findings-legal refuse
+mk findings-design '{"category":"design","status":"completed","checklist":[],"findings":[]}'
+expect "a complete category must account for its unconditional account checks" findings-design refuse
+
+mk findings-legal '{"category":"legal","status":"completed","checklist":[{"rule":"privacy-nutrition-labels-match-build","guideline":"5.1.2","severity":"critical","verifiability":"MANUAL","item":"Check the published privacy nutrition labels.","why_manual":"The declarations live in App Store Connect.","citations":[{"source":"catalogue","state":"unverified"}]}],"findings":[],"withheld":[{"rule":"privacy-policy-url-absent","target":"App","reason":"Claimed drift in guideline 5.1.1."}]}'
+expect "offline withholding cannot replace an unconditional checklist item" findings-legal refuse
+for source in "$GL" "$CUT"; do
+  if bash "$SCRIPTS/validate-findings.sh" --guideline-text "$source" "$ROOT/findings-legal.json" >/dev/null 2>&1; then
+    bad "intact or incomplete text cannot establish claimed drift"
+  else ok "claimed drift rejected against $(basename "$source")"
+  fi
+done
+if bash "$SCRIPTS/validate-findings.sh" --guideline-text "$RETIRED" "$ROOT/findings-legal.json"; then
+  ok "only the retired clause excuses its unconditional checklist item"
+else bad "an unconditional item with confirmed citation drift can be withheld"
+fi
+
 # With a category's rules file missing, its findings would be refused as citing
 # invented rules. The cause is the installation, and the message has to say so.
 mkdir -p "$ROOT/partial-rules"; cp "$PLUGIN/rules/legal.json" "$ROOT/partial-rules/"
-out="$(python3 "$SCRIPTS/lib/check_findings.py" "$ROOT/good.json" "$ROOT/partial-rules" 2>&1)" && got=pass || got=refuse
+out="$(python3 -B "$SCRIPTS/lib/check_findings.py" "$ROOT/good.json" "$ROOT/partial-rules" 2>&1)" && got=pass || got=refuse
 [ "$got" = refuse ] && ok "an incomplete catalogue is refused" || bad "an incomplete catalogue is refused" "expected refuse, got $got"
 assert_has "an incomplete catalogue names the missing file" "safety.json does not exist" "$out"
 

@@ -27,7 +27,7 @@ before recording decisions or drafting from them.
 
 | | **Channel A** — `AskUserQuestion` | **Channel B** — markdown |
 |---|---|---|
-| Carries | closed questions, 2–4 mutually exclusive answers | open questions, grounding recap, coverage table, the offer |
+| Carries | closed questions, 2–4 mutually exclusive answers | open questions and material grounding or coverage changes |
 | Rendered as | a picker showing only its own fields | the assistant message |
 | Hard limits | ≤4 questions per call, 2–4 options each | none |
 | Per question | `header` ≤12 chars · `question` prose · `multiSelect` · `options[]` | free |
@@ -114,21 +114,19 @@ Everything but the picker is one markdown block, and the picker comes last.
 1. **Grounding block** — round 1 only, under ten lines: what was found, with
    paths, and what it made unnecessary to ask. When Phase 1 already showed this,
    do not repeat it.
-2. **Coverage table**, with a line on anything that did not move since the last
-   one.
+2. **Material coverage changes** that the user needs to answer. Keep the full table in the design record.
 3. **Open questions**, numbered, each with a suggestion and a why-it-matters.
-   List any routine assumptions separately, one per line. A default becomes
-   a decision only with actual support.
+   Mention an assumption here only when it affects the choice.
 4. **The offer** — `skip` defers a question; `stop` ends the interview and drafts
-   from what exists. Offered every round.
-5. **One line saying a picker follows**, then the `AskUserQuestion` call.
+   from what exists. Explain these options on the first round.
+5. Use the question tool when it fits the round.
 
 When the round has open questions, end your turn after the picker so the user
 can answer them in a reply. If the picker returns the user's answers to every
 question synchronously, the run can continue. An asynchronous acknowledgment
 is not an answer; wait for the user's reply before continuing.
 
-**No preamble, no praise.** The block opens on the grounding or on the table.
+**No preamble, no praise.** Start with the evidence needed to answer, or the question itself.
 
 A fact needed for a question is found before the round is rendered (R2). One
 that turns out to be needed mid-round becomes a grounding task for the next

@@ -1,7 +1,7 @@
 {
   "name": "humanizer",
-  "description": "Meaning-preserving English/Russian rewriting with compact source anchors, exact protection, contextual fidelity review and bounded severity-based acceptance.",
-  "version": "2.0.0",
+  "description": "Edit English and Russian prose in the author's voice, preserve protected text, and get independent review for consequential questions of interpretation.",
+  "version": "2.1.0",
   "author": {
     "name": "Ilya"
   },

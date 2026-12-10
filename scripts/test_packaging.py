@@ -535,6 +535,156 @@ class PackagedHelpers(unittest.TestCase):
         self.assertEqual(context['signature_changes'], [])
 
     @unittest.skipUnless(shutil.which('jq'), 'jq is required for comprehensive review')
+    def test_review_refresh_preserves_only_matching_results_and_unrelated_files(self):
+        helpers = self.package('ios-comprehensive-review') / 'scripts'
+        extract = helpers / 'extract-pr-context.sh'
+        tools_dir = self.base / 'offline tools'
+        tools_dir.mkdir()
+        gh = tools_dir / 'gh'
+        gh.write_text("""#!/bin/sh
+case "$2" in
+    view) printf '%s\\n' "$PR_METADATA" ;;
+    diff) test "$DIFF_STATUS" = 0 || exit "$DIFF_STATUS"
+          cat "$PR_PATCH" ;;
+    *) exit 2 ;;
+esac
+""")
+        gh.chmod(0o755)
+        patch = self.base / 'review.patch'
+        patch.write_bytes(b'diff --git a/One.swift b/One.swift\n'
+                          b'--- a/One.swift\n+++ b/One.swift\n@@ -1,2 +1 @@\n-guard ready else { return }\n act()\n')
+        metadata = {'number': 7, 'title': 'Offline fixture', 'author': {'login': 'fixture'},
+                    'baseRefName': 'main', 'headRefName': 'topic',
+                    'baseRefOid': '1' * 40, 'headRefOid': '2' * 40}
+        env = dict(self.env, PATH=str(tools_dir) + os.pathsep + self.env['PATH'],
+                   PR_METADATA=json.dumps(metadata), PR_PATCH=str(patch), DIFF_STATUS='0')
+        self.run_script(extract, '--resume', '7', env=env)
+        work = self.project / '.ios-review-temp'
+        self.assertEqual((work / 'target.diff').read_bytes(), patch.read_bytes())
+        self.assertEqual(json.loads((work / 'pr-context.json').read_text())['changed_files'][0]['added_lines'], [])
+        analysis = work / 'review-One.json'
+        contents = '{"agent":"file-analyzer","status":"completed","findings":[]}'
+        analysis.write_text(contents)
+        user_note = work / 'editor notes.txt'
+        user_note.write_text('Keep me.')
+        self.assertIn('Resuming', self.run_script(extract, '--resume', '7', env=env))
+        self.assertEqual(analysis.read_text(), contents)
+
+        # A legacy run or an incomplete snapshot cannot support a resume.
+        for missing in ('target.json', 'target.diff'):
+            (work / missing).unlink()
+            self.run_script(extract, '--resume', '7', env=env)
+            self.assertFalse(analysis.exists())
+            analysis.write_text(contents)
+        # A patch can still begin with a valid header after a partial write.
+        (work / 'target.diff').write_bytes(patch.read_bytes().splitlines(keepends=True)[0])
+        self.run_script(extract, '--resume', '7', env=env)
+        self.assertEqual((work / 'target.diff').read_bytes(), patch.read_bytes())
+        self.assertFalse(analysis.exists())
+        analysis.write_text(contents)
+        self.run_script(helpers / 'build-report.sh')
+        (work / 'verdicts-1.json').write_text('{"agent":"finding-verifier","status":"completed","verdicts":[]}')
+        prior_run = {p.name: p.read_bytes() for p in work.iterdir() if p.is_file() and p != user_note}
+        archives = set(work.glob('previous-review.*'))
+        previous = {p.relative_to(work): p.read_bytes() for p in work.rglob('*') if p.is_file()}
+        metadata['headRefOid'] = '3' * 40
+        env.update(PR_METADATA=json.dumps(metadata), DIFF_STATUS='7')
+        self.run_script(extract, '--resume', '7', status=7, env=env)
+        self.assertEqual({p.relative_to(work): p.read_bytes() for p in work.rglob('*') if p.is_file()}, previous)
+
+        env['DIFF_STATUS'] = '0'
+        self.run_script(extract, '--resume', '7', env=env)
+        self.assertFalse(analysis.exists())
+        archive, = set(work.glob('previous-review.*')) - archives
+        self.assertEqual({p.name: p.read_bytes() for p in archive.iterdir()}, prior_run)
+        self.assertIn('Resuming', self.run_script(extract, '--resume', '7', env=env))
+        self.assertEqual(json.loads((work / 'target.json').read_text())['head'], '3' * 40)
+        analysis.write_text(contents)
+        self.run_script(helpers / 'build-report.sh')
+        reserved = work / 'review-User.json'
+        reserved.write_text('{"custom":true}')
+        self.run_script(helpers / 'cleanup-review.sh', status=1)
+        self.assertEqual(reserved.read_text(), '{"custom":true}')
+        self.assertTrue((work / 'pr-context.json').exists())
+        reserved.unlink()
+        self.run_script(helpers / 'cleanup-review.sh')
+        self.assertEqual(sorted(p.name for p in work.iterdir() if p.is_file()), ['editor notes.txt', 'ios-review-report.md'])
+        self.assertEqual({p.name: p.read_bytes() for p in archive.iterdir()}, prior_run)
+        self.assertEqual(user_note.read_text(), 'Keep me.')
+
+    @unittest.skipUnless(shutil.which('jq'), 'jq is required for comprehensive review')
+    def test_review_report_protects_existing_files_and_flags_foreign_results(self):
+        helpers = self.package('ios-comprehensive-review') / 'scripts'
+        work = self.project / '.ios-review-temp'
+        work.mkdir()
+        (work / 'pr-context.json').write_text(json.dumps({
+            'pr_number': 0, 'title': 'Fixture', 'author': 'fixture',
+            'head_branch': 'topic', 'base_branch': 'main',
+            'changed_files': [{'path': 'Source.swift', 'change_type': 'modified'}],
+        }))
+        report = work / 'ios-review-report.md'
+        user_report = self.project / 'draft.md'
+        user_report.write_text('# iOS Review: My draft\n')
+        report.symlink_to(user_report)
+        self.run_script(helpers / 'build-report.sh', status=1)
+        self.assertTrue(report.is_symlink())
+        self.assertEqual(user_report.read_text(), '# iOS Review: My draft\n')
+        report.unlink()
+        report.write_bytes(user_report.read_bytes())
+        self.run_script(helpers / 'build-report.sh', status=1)
+        self.assertEqual(report.read_bytes(), user_report.read_bytes())
+        report.unlink()
+
+        (work / 'review-Source.json').write_text('{"custom":true}')
+        self.assertEqual(self.run_script(helpers / 'findings-worklist.sh'), '')
+        summary = self.run_script(helpers / 'build-report.sh')
+        self.assertIn('Files reviewed: 0 of 1', summary)
+        self.assertIn('Unreadable output files: 1', summary)
+        self.assertIn('review-Source.json', report.read_text())
+
+    @unittest.skipUnless(shutil.which('jq'), 'jq is required for comprehensive review')
+    def test_review_cleanup_requires_current_report_and_distinct_file_coverage(self):
+        helpers = self.package('ios-comprehensive-review') / 'scripts'
+        work = self.project / '.ios-review-temp'
+        work.mkdir()
+        paths = ('A.swift', 'Sources/B.extra.swift', 'A--B.swift', 'A/B.swift')
+        (work / 'pr-context.json').write_text(json.dumps({
+            'pr_number': 0, 'title': 'Fixture', 'author': 'fixture',
+            'head_branch': 'topic', 'base_branch': 'main', 'signature_changes': [],
+            'changed_files': [{'path': path, 'change_type': 'modified'} for path in paths],
+        }))
+        result = '{"agent":"file-analyzer","status":"completed","findings":[]}'
+        for name in ('review-A.json', 'review-duplicate.json', 'review-.2.json', 'review-.3.json'):
+            (work / name).write_text(result)
+        self.assertIn('Files reviewed: 3 of 4', self.run_script(helpers / 'build-report.sh'))
+        self.assertIn('- `Sources/B.extra.swift`', (work / 'ios-review-report.md').read_text())
+        self.run_script(helpers / 'cleanup-review.sh', status=1)
+        self.assertTrue((work / 'review-A.json').is_file())
+        (work / 'review-Sources--B_DOT_extra.json').write_text(result)
+        self.run_script(helpers / 'cleanup-review.sh', status=1)
+        dry = {'agent': 'dry-analyzer', 'status': 'failed', 'findings': [{
+            'file': 'A.swift', 'line': 1, 'issue': 'Duplicate validation of stored input',
+            'category': 'DRY', 'severity': 'suggestion', 'evidence': 'fixture',
+        }]}
+        verifier = {'agent': 'finding-verifier', 'status': 'in_progress', 'verdicts': []}
+        (work / 'dry-analysis.json').write_text(json.dumps(dry))
+        (work / 'verdicts-1.json').write_text(json.dumps(verifier))
+        summary = self.run_script(helpers / 'build-report.sh')
+        self.assertIn('Files reviewed: 4 of 4', summary)
+        self.assertIn('Incomplete output files: 2', summary)
+        report = (work / 'ios-review-report.md').read_text()
+        self.assertIn(dry['findings'][0]['issue'], report)
+        self.assertIn('`dry-analysis.json` (failed)', report)
+        self.assertIn('`verdicts-1.json` (in_progress)', report)
+        self.run_script(helpers / 'cleanup-review.sh', status=1)
+        for name, output in [('dry-analysis.json', dry), ('verdicts-1.json', verifier)]:
+            output['status'] = 'completed'
+            (work / name).write_text(json.dumps(output))
+        self.assertIn('Incomplete output files: 0', self.run_script(helpers / 'build-report.sh'))
+        self.run_script(helpers / 'cleanup-review.sh')
+        self.assertEqual([p.name for p in work.iterdir()], ['ios-review-report.md'])
+
+    @unittest.skipUnless(shutil.which('jq'), 'jq is required for comprehensive review')
     def test_review_preserves_unverified_findings(self):
         package = self.package('ios-comprehensive-review')
         work = self.project / '.ios-review-temp'
@@ -556,6 +706,14 @@ class PackagedHelpers(unittest.TestCase):
         self.assertIn('Warning: 1', summary)
         self.assertIn('Unverified: 1', summary)
         self.assertIn('(unverified)', (work / 'ios-review-report.md').read_text())
+        # A retry may leave a record with an ID but no terminal verdict.
+        # It must neither remove the pending row nor mask a valid earlier result.
+        (work / 'verdicts-2.json').write_text(json.dumps({
+            'agent': 'finding-verifier', 'status': 'completed',
+            'verdicts': [{'id': finding_id}, {'id': finding_id, 'verdict': 'pending'}],
+        }))
+        self.assertEqual(self.run_script(package / 'scripts/findings-worklist.sh'), output)
+        self.assertIn('Unverified: 1', self.run_script(package / 'scripts/build-report.sh'))
         (work / 'verdicts-1.json').write_text(json.dumps({
             'agent': 'finding-verifier', 'status': 'completed',
             'verdicts': [{'id': finding_id, 'verdict': 'confirmed', 'reason': 'Fixture confirmed'}],

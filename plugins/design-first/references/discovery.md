@@ -1,8 +1,8 @@
 # Discovery before the first question
 
-Use this check for a short request, a full interview and a resumed session.
-Repeat the affected parts after an answer or a change in evidence and before
-closing discovery. Keep the results in the requested brief or design record.
+Use these techniques to settle consequential gaps in a brief or specification. Keep the
+evidence in the requested document. Revisit only the claims affected by new information,
+changed inputs or conflicting evidence.
 
 ## Check coverage
 

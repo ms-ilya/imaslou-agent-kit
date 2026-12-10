@@ -39,7 +39,7 @@ Requires Bash, `jq` and Git; PR mode also needs an authenticated `gh` CLI. Use
 macOS, Linux or WSL. The individual stage skills require explicit invocation.
 
 
-Multi-agent code review for iOS/Swift projects. Five specialized agent roles work across a 4-stage pipeline, with parallel analysis within stages and resumption if interrupted, to check code quality, duplicate code, breaking API changes and design issues.
+Multi-agent code review for iOS/Swift projects. Four resumable stages extract the committed change, review affected files and cross-file behavior, and verify consequential findings. Related files can share a reviewer. Specialist roles investigate concrete questions about duplication, compatibility or coupling.
 
 What it checks:
 - Per-file: force unwraps, memory leaks, threading, Swift Concurrency (`@Sendable`, actor isolation, continuations), unused code, naming
@@ -90,7 +90,7 @@ Run individual stages to split work across sessions or re-run one stage:
 | `/ios-comprehensive-review:review-report` | 4. Report | Verify critical and warning findings, then build the final markdown report |
 | `/ios-comprehensive-review:review-cleanup` | Cleanup | Remove intermediate files, keep only the final report |
 
-Stages 2-4 depend on stage 1 (they read from `.ios-review-temp/pr-context.json`). Re-running a stage skips work already done. Run `/ios-comprehensive-review:review-cleanup` after the report to remove temporary JSON files.
+Stages 2-4 depend on stage 1 (they read from `.ios-review-temp/pr-context.json`). Re-running a stage can reuse completed results for the same captured revisions. Run `/ios-comprehensive-review:review-cleanup` after the report to remove temporary JSON files.
 
 ## Architecture
 
@@ -110,11 +110,11 @@ comes from a fresh context and its own code inspection.
 ## Output
 
 - Final report: `.ios-review-temp/ios-review-report.md`
-- Temporary JSON files are removed automatically by `/ios-comprehensive-review:review-all`, or manually via `/ios-comprehensive-review:review-cleanup`
+- A complete full run removes its intermediate artifacts. A partial run keeps them for resumption. Manual cleanup preserves the final report, prior-run archives and unrelated files.
 
 ## Resumption
 
-If interrupted, re-run the same command to continue. The analyze stage skips files already processed, cross-check skips if outputs exist, verification skips findings that already have a verdict, and the report is rebuilt by a script, so it can be re-run safely. To start over instead, delete `.ios-review-temp/`.
+If interrupted, re-run the same full command. It reuses completed results when the requested target and both commit IDs match and the captured patch and context pass their checksums. If either revision changed, or an older run has no revision record, extraction starts fresh. The extractor saves the previous report and intermediate artifacts together under `.ios-review-temp/previous-review.*` and prints the archive path. A failed fetch keeps the earlier snapshot intact. If a partial write or unrelated file occupies a reserved output path, the review identifies the collision so you can move that file before retrying. Each checkout has one review directory. Use separate checkouts for simultaneous reviews of different targets. To start fresh explicitly, run `review-extract` with the target.
 
 ## Git state and prerequisites
 
@@ -122,7 +122,7 @@ This plugin only reviews **committed** changes. Each mode interacts with git sta
 
 ### PR mode (`/ios-comprehensive-review:review-all <PR number>`)
 
-Fetches the diff from GitHub via `gh pr diff`. Works from **any** local branch; local git state does not matter.
+Fetches the diff from GitHub via `gh pr diff` and records its base and head commit IDs. Reviewers use the captured hunks and source at the reviewed commit. When that source cannot be read from the local checkout or the PR, the report identifies the missing coverage.
 
 **Requires:** `gh` CLI authenticated and the PR must exist in the current repo's remote.
 

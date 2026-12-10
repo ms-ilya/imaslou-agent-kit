@@ -137,17 +137,12 @@ dispatching; they say what to look for. Exactly one layer loads, or none. When
 the scope spans two stacks, use the evidence to identify the relevant side.
 Ask only if the choice remains consequential and unresolved.
 
-A source file the input names is yours to read when it is short enough to read
-whole; record what you find as `(read at intake, r0, high)`. Fact-finders are
-for what lies beyond it: other files, call sites, conventions, whether something
-exists. Do not send a question you have already answered.
-
-In one message dispatch only the fact-finders needed, one for searches and
-one for code analysis. Skip dispatch when there's no code to investigate.
-Use `design-first:fact-finder` in Claude Code. In Codex give a fresh worker
-`<plugin-root>/agents/fact-finder.md` per the runtime conventions. Include
-the scope path if set and specific questions or claims to grade as confirmed,
-contradicted or unverifiable. Split each kind into batches of about six.
+Resolve a narrow lookup directly. Trace contract changes to their callers and tests within
+scope. Record the observed behavior with a repository-relative `path:line` and distinguish
+unknowns from contradicted claims. Use fact-finders for independent searches that merit
+delegation. Give each a distinct unanswered question, its scope and the evidence needed. In
+Claude Code use `design-first:fact-finder`. In Codex give the worker
+`<plugin-root>/agents/fact-finder.md` with the runtime conventions.
 
 A return that does not contain `Q:` / `FACT:` / `EVIDENCE:` / `CONFIDENCE:` /
 `NOT_FOUND:`, plus `VERDICT:` for a claim, is not an answer. Continue the worker
@@ -155,15 +150,13 @@ once with the host's follow-up/resume tool, asking for the report in the schema,
 and only then treat the dispatch as failed. A message that does not start a
 new turn is not a retry.
 
-Read the glossary and applicable principles yourself. Search the ADR directory
-and open decisions relevant to this feature. Record `## Principles in force`
-and `## Grounding facts` with repository-relative `path:line` citations.
-Open cited lines yourself before reporting contradictions.
+Check the project glossary, applicable instructions and existing ADRs for decisions
+that constrain this change. Reuse sources already opened. Cite the applicable passages
+in `## Principles in force` or `## Grounding facts`. Inspect a worker's cited passage
+when it contradicts a claim or a consequential interpretation depends on it.
 
-Complete the shared counterexample and integration checks before closing
-coverage. Show findings, questions they settled, every contradicted claim
-and decisions imported from the input, one line each. Continue without
-waiting for a reply.
+Report the material findings and contradicted claims with their sources once, alongside the
+first question or the zero-round decision.
 
 ## Phase 2 — CHECK COVERAGE AND CLARIFY
 
@@ -181,20 +174,18 @@ Load `coverage-taxonomy.md` and `frontier.md`.
    work, skip the round. Move what is left on the
    frontier to `## Deferred`, each with a question id and `(r0)`, and apply
    the taxonomy's deferral rules. Keep high-impact gaps Partial or Missing. Say in a line or two (R16)
-   what the input already settled and what was deferred. Go to Phase 3.
+   what the input already settled and what was deferred. Continue at the full
+   record check at the end of this phase.
 4. Otherwise render a round. Load `question-format.md` the first time. Take
    the top questions by Impact × Uncertainty, five at most (R9). A term an
    answer hinges on is challenged inside the question that uses it, two per
-   round at most. The Phase 1 summary is the round's grounding block; do not
-   write it twice.
+   round at most. Reuse the grounding findings from Phase 1.
 5. Append every answer and its rationale to `tree.md` with `Edit` (R1). Write a
    glossary entry for each term that resolved; load `glossary-format.md` on the
    first.
-6. Replay affected cases and re-score coverage. Retire superseded answers
+6. Replay affected cases and update their coverage. Retire superseded answers
    from the active record, preserving their history and the reason for the
    change. Update dependent conclusions and examples, `Round` and `## Sessions`.
-7. Validate, and fix until clean:
-   `bash "<plugin-root>/scripts/check-tree.sh" "<specdir>/tree.md"`
 
 A second round runs only if a material question is now answerable. When the
 rounds end, move remaining questions to `## Deferred`. A
@@ -210,7 +201,9 @@ Save the record and spec as provisional. Use the stable ID and decisive check
 from `tree-format.md` and the scope links in `spec-template.md`. A supported
 outcome can depend on an unconfirmed fact. Preserve that distinction.
 
-Run the full `check-tree.sh` gate after deferral, including zero-round runs.
+Run the full gate on the settled record after updating all deferrals, including zero-round
+runs. Fix any reported errors before proceeding.
+`bash "<plugin-root>/scripts/check-tree.sh" "<specdir>/tree.md"`
 
 ## Phase 3 — STRATEGY
 

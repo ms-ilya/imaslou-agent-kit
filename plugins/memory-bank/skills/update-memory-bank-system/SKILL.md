@@ -8,56 +8,12 @@ description: >-
 allowed-tools: Read, Write, Edit, Glob, Grep
 ---
 
-# Update Memory Bank System Docs
+# Refresh Memory Bank system docs
 
-**Runtime:** Before executing this workflow, read [runtime conventions](../../references/runtime.md). Resolve `<plugin-root>` and `<skill-dir>` from this file’s installed path; use the current host’s tools and invocation syntax.
+Work within the four root documents under `memory-bank/`. If the bank is absent, direct the user to `/init-memory-bank`. For installed resources and host tools, see [runtime conventions](../../references/runtime.md).
 
-You are refreshing the project-wide Memory Bank documentation — the root-level files that describe architecture, tech stack, and the feature index.
+Read the current root documents and inventory the feature folders. Compare them with current manifests, build/CI settings and source that establishes architecture and cross-cutting patterns. Use the [shared evidence guide](../memory-bank/references/verification.md) for claims, links and unresolved questions. The [Swift guide](../memory-bank/references/swift-intelligence.md) applies when examining Swift project settings.
 
----
+Update systemPatterns.md for architecture and conventions, techContext.md for dependencies and tooling, WIKI.md for the current feature index, and root TROUBLESHOOTING.md for evidenced project issues and feature links. Use the [templates](../memory-bank/references/templates.md) for missing files or sections. Preserve accurate text and feature documents. If the root documents already reflect the current state, leave their contents untouched.
 
-## Pre-Flight
-
-1. Find the project root
-2. If `memory-bank/` doesn't exist → tell the user to run `/init-memory-bank` first
-3. Detect project language by checking for config files at the root (use `Glob`):
-   Swift (`Package.swift`, `*.xcodeproj`) · TypeScript (`tsconfig.json`) · Python (`pyproject.toml`, `setup.py`) · Rust (`Cargo.toml`) · Go (`go.mod`) · Kotlin (`build.gradle.kts`) · Java (`pom.xml`, `build.gradle`)
-   Use the detected language's file extensions for all subsequent searches. If a language-specific reference exists (e.g., `<plugin-root>/skills/memory-bank/references/swift-intelligence.md` for Swift/iOS), read it
-
-Note: Read templates from `<plugin-root>/skills/memory-bank/references/templates.md` just before writing each file — only the section you need, not the whole file.
-
-## Step 1 — Re-Analyze Project
-
-Scan the project for current state:
-- Architecture, design patterns, module structure
-- Dependencies and versions (read package manifest files)
-- Build setup, CI/CD configuration
-- Any new cross-cutting patterns since last update
-
-Find everything by searching the project, not from memory of an earlier scan.
-
-## Step 2 — Update Root Files (One at a Time)
-
-Update each file, then verify immediately:
-
-1. **systemPatterns.md** — update architecture, patterns, conventions
-2. **techContext.md** — update stack, deps, build setup
-3. **WIKI.md** — re-scan all feature folders in `memory-bank/` and rebuild the feature index table
-4. **TROUBLESHOOTING.md** (root) — refresh feature links, add new cross-cutting issues
-
-## Step 3 — Verify Each File
-
-Read `<plugin-root>/skills/memory-bank/references/verification.md` for the procedure. After each file:
-
-1. Verify every file path using `Glob`
-2. Verify every type/module name using `Grep`
-3. Flag unverifiable content or remove it
-
-**Output a verification summary** after each file.
-
-## Key Rules
-
-- This does NOT update individual feature docs — use `/update-memory-bank <feature>` for that
-- **Current state only** — no changelogs
-- **Every path and type must be verified**
-- **Search with what the session has** — the Grep and Glob tools where they exist, otherwise `rg` and `rg --files` through the available shell. Wherever these steps name `Grep` or `Glob`, either form counts; what matters is that the result comes from a search run in this session
+Check the resulting affected links and report substantive changes or gaps in one summary.

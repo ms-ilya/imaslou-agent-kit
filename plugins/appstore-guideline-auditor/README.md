@@ -33,8 +33,8 @@ The plugin supplies no model override; workers normally inherit the active
 session's model when no host override applies. You can request a supported
 model explicitly.
 
-Independent agent stages require host subagent support. Runs with limited
-delegation report that limitation.
+The host can evaluate a small project directly or divide the work by category.
+Both routes validate a separate result for each of the five categories.
 
 Requires Bash, Python 3 and standard Unix tools (macOS, Linux or WSL). Live
 citation checking needs web access; offline audits label citations unverified.
@@ -66,8 +66,8 @@ lets the auditor cast a wide net without the usual cost — a report where a gue
 and a fact look identical.
 
 **Citations are checked against retrieved text.** Apple can reuse or retire
-guideline numbers. Each audit resolves the current guidelines page by search
-and checks that cited numbers exist and are not marked *intentionally omitted*.
+guideline numbers. Online audits check Apple's current page directly for cited
+numbers and clauses marked *intentionally omitted*.
 This does not establish that a clause's meaning still matches the rule.
 Non-numbered policy requirements are tracked separately. Policy pages are
 fetched, but no check compares rules with them: a regional or dated requirement
@@ -114,7 +114,7 @@ unavailable.
 rules/            the catalogue, one file per Apple guideline section
 schemas/          finding.schema.json — the closed shape every subagent must emit
 scripts/          context collection, the catalogue gate, findings validation
-agents/           the per-category auditor, dispatched once per rule category
+agents/           shared evaluation instructions for direct or delegated category review
 skills/           the orchestrator and its detection references
 ```
 
@@ -122,8 +122,14 @@ skills/           the orchestrator and its detection references
 
 ```bash
 bash scripts/check-catalogue.sh                              # shape and patterns
-bash scripts/check-catalogue.sh --guideline-text apple.md    # and citations
+bash scripts/check-catalogue.sh --guideline-text apple.html  # and citations
 ```
+
+For online findings validation, pass the same `--guideline-text apple.html`
+before the category file paths. The validator accepts a `verified` guideline citation
+only when the supplied text passes the completeness checks and contains the rule's active
+clause. Offline runs omit this option and mark citations `unverified`. An unconditional
+manual check can be withheld only when the supplied source establishes citation drift.
 
 Without `--guideline-text` it checks what needs no network: every rule
 record is well-formed and closed, every id unique across categories, every
@@ -132,7 +138,7 @@ exists in `detection-<category>.md`. A pattern that does not compile is a rule
 that can never fire, which is indistinguishable from a rule that simply never
 matches — so it is checked rather than assumed.
 
-With it, the audit's Phase 1 points the same script at the text it just
+With it, the audit points the same script at the HTML or numbered Markdown it just
 retrieved from Apple, and any rule whose number no longer resolves — or now
 resolves to a clause marked *intentionally omitted* — is withheld from that run
 rather than cited wrongly. That is the whole check: it does not compare what a

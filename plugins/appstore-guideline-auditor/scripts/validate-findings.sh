@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ABOUTME: Validates each subagent's findings file against the closed finding schema before aggregation.
 #
-# Usage: validate-findings.sh <findings-<category>.json ...>
+# Usage: validate-findings.sh [--guideline-text <path>] <findings-<category>.json ...>
 #
 # An output that fails here is not merged. Merging a malformed result is how a
 # fabricated line number, or a MANUAL item disguised as a finding, reaches a
@@ -22,7 +22,13 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN="$(dirname "$HERE")"
 
 command -v python3 >/dev/null 2>&1 || { echo "validate-findings: python3 not found" >&2; exit 1; }
-[ $# -ge 1 ] || { echo "usage: validate-findings.sh <findings-<category>.json ...>" >&2; exit 2; }
+guideline_text=""
+if [[ "${1:-}" == "--guideline-text" ]]; then
+  [ $# -ge 3 ] || { echo "--guideline-text needs a path followed by findings files" >&2; exit 2; }
+  guideline_text="$2"
+  shift 2
+fi
+[ $# -ge 1 ] || { echo "usage: validate-findings.sh [--guideline-text <path>] <findings-<category>.json ...>" >&2; exit 2; }
 
 bad=0
 for f in "$@"; do
@@ -33,7 +39,7 @@ for f in "$@"; do
     bad=1
     continue
   fi
-  if ! out="$(python3 "$HERE/lib/check_findings.py" "$f" "$PLUGIN/rules" 2>&1)"; then
+  if ! out="$(python3 -B "$HERE/lib/check_findings.py" "$f" "$PLUGIN/rules" "$guideline_text" 2>&1)"; then
     echo "FAIL  $(basename "$f"): contradicts the catalogue it cites — not merged"
     printf '%s\n' "$out"
     bad=1

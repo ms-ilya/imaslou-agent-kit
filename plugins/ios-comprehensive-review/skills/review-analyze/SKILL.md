@@ -1,6 +1,6 @@
 ---
 name: review-analyze
-description: Stage 2 of 4 — per-file iOS/Swift analysis of the extracted diff with parallel file-analyzer agents. Run review-extract first; review-all runs every stage.
+description: Review changed Swift files from the captured PR or branch, producing resumable per-file findings. Standalone stage of review-all.
 disable-model-invocation: true
 allowed-tools:
   - Read
@@ -8,82 +8,15 @@ allowed-tools:
   - Bash(jq *)
 ---
 
-## Load context explicitly
+# Review changed Swift files
 
-**Runtime:** Before executing this workflow, read [runtime conventions](../../references/runtime.md). Resolve `<plugin-root>` and `<skill-dir>` from this file’s installed path; use the current host’s tools and invocation syntax.
+Use the [runtime conventions](../../references/runtime.md) for roles and output paths. Use a local review directory and a regular context file. Stop if either is a symlink. Load the non-deleted entries in `.ios-review-temp/pr-context.json`. On standalone invocation, check it parses with a `changed_files` array. Read an already loaded context from this run when available. Stop on missing context.
 
-Run this through the host's shell tool in the project directory:
+For each changed file provide its `path`, `added_lines`, `new_symbols`, the captured `target.diff` hunks for the file and the matching target source or its location. For branch or PR targets that differ from the working tree, use the captured patch and source at the recorded head commit, including for caller traces. Use read-only Git access, or the PR source at that commit if available. Pass needed revision-specific excerpts to workers that lack access. Never silently substitute the current checkout. If you cannot establish the relevant behavior, record missing coverage.
 
-```bash
-jq -e '.changed_files | type == "array"' .ios-review-temp/pr-context.json
-```
+- Use the bundled `file-analyzer` role. Give a worker related files together when they share context. Specify a separate `OUTPUT_FILE` for each so partial work can resume. Retain the single-file input format for individual assignments.
+- Name each output `review-[SAFEPATH].json` in the review directory. Remove the trailing `.swift`, replace `/` with `--`, spaces with `__` and remaining dots with `_DOT_`. For every non-deleted path whose mapped name collides with another non-deleted path, use `review-.N.json`, where N is its zero-based index in the original `changed_files` array. The report uses the same mapping to identify missing reviews.
+- Reuse a complete file-analyzer result for this target and file. Before assigning a write, check the review directory and destination. Preserve symlinks, unrecognized files and ambiguous partial output. If a collision prevents writing, report the path and retain the run for recovery. Retry failed work only when there is a specific recoverable cause. If an analyzer result with recorded verdicts must be replaced, invalidate its old verdicts before accepting replacement findings.
+- Include removed hunks in the review of a surviving file. An empty list of added lines may mean a guard, a cleanup call or a condition was removed. Use skipped status only after establishing there is no behavioral change to examine.
 
-If the file is absent, malformed, or the command fails, report the error and
-stop; run `review-extract` before this stage. A missing context is not an empty
-diff. No inline shell expansion is required from the host.
-
-## EXECUTION
-
-### 1. Load File List
-
-Count non-deleted entries in `.changed_files`. If none exist, report "No analyzable files" and stop.
-
-Load full file list:
-
-```bash
-jq -r '.changed_files[] | select(.change_type != "deleted") | "\(.path)|\(.added_lines | @json)|\(.new_symbols | @json)"' .ios-review-temp/pr-context.json
-```
-
-Output format per line: `path|["42-50","88"]|[symbols json]`
-
-### 2. Resume
-
-SafePath: replace `/` with `--`, spaces with `__`, dots with `_DOT_`, remove `.swift` extension only.
-
-`ls .ios-review-temp/` → a file is done when its `review-[SAFEPATH].json` exists. Keep only the files without one.
-
-If all files processed: report "All files already processed" → exit.
-
-### 3. Process Files
-
-Group remaining files into batches of at most 10, bounded by the host’s available worker slots. Queue remaining files until a slot is free.
-
-For each batch:
-
-**3a. Spawn ALL files in batch concurrently up to the available worker limit:**
-
-```
-Agent(subagent_type: "ios-comprehensive-review:file-analyzer",
-     prompt: "FILE_PATH: [path]
-ADDED_LINES: [\"42-50\", \"88\"]
-NEW_SYMBOLS: [JSON array]
-OUTPUT_FILE: .ios-review-temp/review-[SAFEPATH].json")
-```
-
-Report: `Spawned batch X/Y (N files)`
-
-**3b. Wait for the batch.** Subagents run in the background and each one reports back on its own when it finishes. Wait until every agent in the batch has reported; use the host’s completion notifications or wait tool; do not busy-poll or read their transcripts. Their findings are in the output files, not in the reports.
-
-**3c. Handle failures:** After the batch has reported, `ls .ios-review-temp/` and re-spawn, once, in the next batch every file whose `review-[SAFEPATH].json` is missing. A file still missing after its second attempt is a failure: record it for the final report and continue.
-
-### 4. Count Findings
-
-After all batches complete:
-
-```bash
-jq -s '[.[].findings | length] | add // 0' .ios-review-temp/review-*.json
-```
-
-### 5. Final Report
-
-```
-Complete. Files: X/Y | Findings: Z | Failed: F
-```
-
-If failures exist:
-```
-Failed files:
-- [path]: [error reason]
-```
-
-**Next step:** Run `/ios-comprehensive-review:review-cross-check`
+For standalone use, report coverage and point to `review-cross-check`.

@@ -28,8 +28,8 @@ One JSON object per line. Copy each `id` back exactly as given: it is how a verd
 
 ## HOW TO CHECK A FINDING
 
-1. Read the cited file around the cited line, with enough context to see the enclosing function or type.
-2. Check that the `evidence` is really there. Code that is not in the file, or not near that line, refutes the finding.
+1. Read the cited location at the reviewed revision, with enough context to see the enclosing operation. For removals, compare the captured patch with surviving code. If only a different revision is available, mark unresolved claims uncertain.
+2. Check that the `evidence` is really there. If the line moved, locate the symbol in the reviewed snapshot. Refute a finding only when that snapshot contradicts its claim.
 3. Check the claim itself against what the surrounding code and the rest of the codebase show. Read or Grep whatever the claim depends on:
    - "unused": search for other uses, including uses in the same file.
    - a retain cycle: is the closure stored by `self` or long-lived, or is it non-escaping or a short one-shot task?
@@ -37,7 +37,7 @@ One JSON object per line. Copy each `id` back exactly as given: it is how a verd
    - a force unwrap or unchecked index: is the value guaranteed by a check a few lines up?
    - a breaking change: do the callers named in the evidence exist and really break?
    - a duplicate: do both functions exist, and do they do the same thing?
-4. Something the compiler would already reject is not a review finding: refute it.
+4. A change that breaks a supported build or an unchanged caller is actionable. Verify the actual target and signature before confirming it.
 
 ## VERDICTS
 

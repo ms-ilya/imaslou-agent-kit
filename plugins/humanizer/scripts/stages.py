@@ -558,7 +558,7 @@ def evaluation(state, identifier):
     self_checks = [item for item in reviews if item['kind'] == 'self' and item['analysis']['available']]
     valid_judges = [item for item in judges if item['analysis']['available']]
     require(self_checks, 'complete a valid self-check before selection')
-    if contracts.judge_required(state['plan'], state['original']['words']):
+    if contracts.judge_required(state['plan']):
         require(judges, 'required independent attempt is missing for these exact candidate bytes')
     info['independent_status'] = 'available' if valid_judges else ('unavailable' if judges else 'not-attempted')
     info['latest_independent_status'] = ('available' if judges[-1]['analysis']['available'] else 'unavailable') if judges else 'not-attempted'
@@ -596,7 +596,7 @@ def public_status(run, state):
                      'source_units': len(state['plan']['units']), 'fixed_spans': len(state['plan']['fixed'])},
             'provenance': {'versions': state['provenance']['versions'], 'runtime': state['plan']['runtime'],
                            'resource_count': len(state['provenance']['resource_sha256'])},
-            'independent_required': contracts.judge_required(state['plan'], state['original']['words']) or bool(pending_semantic_review),
+            'independent_required': contracts.judge_required(state['plan']) or bool(pending_semantic_review),
             'pending_semantic_review': pending_semantic_review,
             'attempts': [{key: value for key, value in item.items() if key != 'mapping'} for item in state['attempts']],
             'reviews': state['reviews'], 'decisions': state['decisions']}
@@ -807,7 +807,9 @@ def parser():
             command.add_argument('--plan', required=True)
         elif name == 'reserve':
             command.add_argument('--kind', choices=tuple(LIMITS), required=True)
-            command.add_argument('--reason', required=True)
+            command.add_argument('--reason', required=True, help=(
+                'Reason for this attempt. For a judge on a low-risk candidate with a clean self-check, '
+                'quote the later user request for independent review.'))
             command.add_argument('--candidate')
         elif name == 'record':
             command.add_argument('--ticket', required=True)

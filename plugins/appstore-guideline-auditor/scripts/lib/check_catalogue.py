@@ -27,6 +27,7 @@ import json
 import os
 import re
 import sys
+from html.parser import HTMLParser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(os.path.dirname(HERE))
@@ -226,6 +227,60 @@ CLAUSE_LINE = re.compile(r'^\s*[-*]\s+\*\*((?:[1-5])(?:\.[0-9]+)*(?:\([a-z]+\))?
 OMITTED = re.compile(r'intentionally\s+omitted', re.I)
 
 
+class GuidelineHTML(HTMLParser):
+    """Index numbered list items in Apple's main content, including nested (i) clauses."""
+
+    def __init__(self):
+        super().__init__()
+        self.in_main = False
+        self.complete = False
+        self.items = []
+        self.index = {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'main':
+            self.in_main = True
+        elif self.in_main and tag in ('li', 'h3'):
+            self.items.append({'tag': tag, 'number': None, 'parts': [], 'label': None})
+        elif self.items and tag == 'strong':
+            item = self.items[-1]
+            if not ''.join(item['parts']).strip():
+                item['label'] = []
+
+    def handle_data(self, data):
+        if self.items:
+            item = self.items[-1]
+            item['parts'].append(data)
+            if item['label'] is not None:
+                item['label'].append(data)
+
+    def handle_endtag(self, tag):
+        if tag == 'main':
+            self.complete = self.in_main and not self.items
+            self.in_main = False
+        elif self.items and tag == 'strong':
+            item = self.items[-1]
+            if item['label'] is None:
+                return
+            label = ''.join(item['label']).strip()
+            item['label'] = None
+            match = re.match(r'^([1-5](?:\.\d+)+(?:\([a-z]+\))?|\([a-z]+\))(?=[\s:]|$)', label)
+            if match:
+                number = match.group(1)
+                if number.startswith('('):
+                    parent = self.items[-2]['number'] if len(self.items) > 1 else None
+                    number = parent + number if parent else None
+                item['number'] = number
+        elif self.items and tag == self.items[-1]['tag']:
+            item = self.items.pop()
+            number, body = item['number'], ''.join(item['parts']).strip()
+            if tag == 'h3':
+                section = re.match(r'^([1-5])\.\s', body)
+                number = section.group(1) if section else None
+            if number:
+                self.index[number] = {'text': body, 'omitted': bool(OMITTED.search(body))}
+
+
 def build_index(text):
     """Maps guideline number -> {'text': str, 'omitted': bool}.
 
@@ -233,6 +288,12 @@ def build_index(text):
     omitted numbers are recorded rather than dropped: a rule citing 2.5.10 can
     only fail if the checker knows the number is present-but-void.
     """
+    if re.match(r'\s*(?:<!doctype\s+html\b|<html\b|<main\b)', text, re.I):
+        page = GuidelineHTML()
+        page.feed(text)
+        page.close()
+        return page.index if page.complete else {}
+
     index = {}
     lines = text.splitlines()
     for i, line in enumerate(lines):
@@ -345,8 +406,8 @@ def check_rule_semantics(rule, where, report):
 def incomplete_text(rules, index):
     """Says why `index` cannot be the whole guidelines page, or returns None.
 
-    The text is a model's reproduction of Apple's page and can come back
-    summarised or cut short. Judged against such a text, every clause it lost
+    A retrieved page or Markdown extraction can be incomplete.
+    Judged against such a text, every clause it lost
     reads as a rule whose number drifted, so an incomplete text has to be told
     apart from a renumbering before any citation is judged.
 
@@ -357,13 +418,24 @@ def incomplete_text(rules, index):
     text complete — one cut inside the last cited section, after that many
     numbers, passes — so the caller is still told how many numbers were defined.
     """
-    cited = {rule["guideline"] for rule, _ in rules if rule.get("guideline")}
+    cited = {rule["guideline"] for rule in rules if rule.get("guideline")}
     if len(index) < len(cited):
         return (f"it defines {len(index)} clause number(s), fewer than the "
                 f"{len(cited)} the catalogue cites")
     absent = sorted({number[0] for number in cited} - {number[0] for number in index})
     if absent:
         return f"it defines no clause in section(s) {', '.join(absent)}, which the catalogue cites"
+    return None
+
+
+def citation_drift(number, index):
+    """Return the failure for a numbered citation in a complete guideline index."""
+    if number not in index:
+        return (f"guideline {number} does not resolve against Apple's text",
+                "cite a number the text defines, or set it to null and record why")
+    if index[number]["omitted"]:
+        return (f"guideline {number} resolves but is marked intentionally omitted",
+                "Apple reuses and retires numbers; cite the clause that carries the content today")
     return None
 
 
@@ -376,24 +448,9 @@ def check_guidelines(rules, index, report):
             anchorless.append(rule["id"])
             continue
         cited += 1
-        entry = index.get(number)
-        if entry is None:
-            # A parenthetical sub-clause resolves against its parent number,
-            # because Apple writes 3.1.1(a) inside 3.1.1 rather than as its own
-            # numbered clause.
-            entry = index.get(re.sub(r"\([a-z]+\)$", "", number))
-        if entry is None:
-            report.fail(
-                "wrong-citation", where,
-                f"guideline {number} does not resolve against Apple's text",
-                "cite a number the text defines, or set it to null and record why",
-            )
-        elif entry["omitted"]:
-            report.fail(
-                "wrong-citation", where,
-                f"guideline {number} resolves but is marked intentionally omitted",
-                "Apple reuses and retires numbers; cite the clause that carries the content today",
-            )
+        drift = citation_drift(number, index)
+        if drift:
+            report.fail("wrong-citation", where, *drift)
     return cited, anchorless
 
 
@@ -534,7 +591,7 @@ def main(argv):
         index = build_index(fh.read())
     # An incomplete text is a failed retrieval, not a fault in the catalogue, so
     # it skips the citation layer instead of failing rules against it.
-    why_incomplete = incomplete_text(all_rules, index)
+    why_incomplete = incomplete_text((rule for rule, _ in all_rules), index)
     if why_incomplete:
         report.skip(f"guideline citations NOT verified — {text_path} is not the whole "
                     f"guidelines page: {why_incomplete}",

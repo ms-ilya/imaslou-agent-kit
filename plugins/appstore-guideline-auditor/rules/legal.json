@@ -104,7 +104,7 @@
       "detection": {
         "match": "all_of",
         "clauses": [
-          {"kind": "symbol", "file_class": "swift", "pattern": "AVCaptureDevice|CLLocationManager|CNContactStore|PHPhotoLibrary|HKHealthStore|CBCentralManager|CMMotionManager|SFSpeechRecognizer|EKEventStore|ATTrackingManager", "present": true, "evidence": true, "note": "The evidence line is the call site, not the Info.plist that lacks the key — the developer needs the line that will crash."},
+          {"kind": "symbol", "file_class": "swift", "pattern": "AVCaptureDevice|CLLocationManager|CNContactStore|PHPhotoLibrary|HKHealthStore|CBCentralManager|CMMotionManager|SFSpeechRecognizer|EKEventStore|ATTrackingManager", "present": true, "evidence": true, "note": "Trace the matched symbol to the operation that requests permission or accesses protected data. Cite that operation. Device discovery, authorization-status queries and type references alone do not satisfy this clause."},
           {"kind": "plist_key", "file_class": "info_plist", "key": "NS*UsageDescription", "present": false}
         ]
       },

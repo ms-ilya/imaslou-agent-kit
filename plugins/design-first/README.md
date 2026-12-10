@@ -66,8 +66,9 @@ prompts to use these skill names.
 The default interview explores the premise, assumptions, failure cases and how
 the answers interact. `--fast` (also `--light`) allows one round of up to four
 questions. At either depth, the interview and specification workflows check the
-evidence before asking or skipping questions. They look for disconfirming cases,
-including callers outside the files you named. A confirmed private rename can
+evidence before asking or skipping questions. A self-contained brief can use
+the user's own words. For consequential project claims, the skills look for
+disconfirming cases, including callers outside the files you named. A confirmed private rename can
 take zero questions. An overlooked public client changes the compatibility
 decision.
 
@@ -92,10 +93,11 @@ and evidence in `tree.md`. A goal, exclusion or time limit in a brief needs
 support from an actual decision. With an older brief, supply the original
 material when the source is unclear.
 
-Discovery happens within the request. The specification workflow scores ten
-[coverage categories](skills/specify/references/coverage-taxonomy.md) and can ask
-up to two rounds of five questions per session, subject to host limits. It
-reuses supported choices, compares viable approaches when a decision remains
+Discovery happens within the request. The design record covers ten
+[coverage categories](skills/specify/references/coverage-taxonomy.md) across
+up to two rounds of five questions per session, subject to host limits. Each
+round surfaces changes that bear on the decision. The skill reuses supported
+choices, compares viable approaches when a decision remains
 and records the reasons for the chosen strategy. It can add glossary entries
 and propose architecture decisions for consequential trade-offs.
 

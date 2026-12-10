@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 
 
-RISKS = ('structural-recomposition', 'dense-relationships', 'mixed-language', 'protected-boundaries')
+RISKS = ('structural-recomposition', 'dense-relationships', 'mixed-language', 'protected-boundaries',
+         'material-interpretation')
 
 
 def require(condition, message):
@@ -109,6 +110,8 @@ def validate_plan(plan, source):
         require(nonempty(unit['section']), 'missing source section')
         require(isinstance(unit['links'], list) and set(unit['links']) <= unit_ids, 'unknown cross-unit relationship')
     require(isinstance(plan['anchors'], list), 'invalid source anchors')
+    if 'material-interpretation' in brief['risks']:
+        require(plan['anchors'], 'material-interpretation requires an anchored source question')
     ids(plan['anchors'])
     offsets = boundaries(source)
     for anchor in plan['anchors']:
@@ -205,9 +208,9 @@ def review_errors(analysis, plan, mapping):
     return errors
 
 
-def judge_required(plan, words):
+def judge_required(plan):
     brief = plan['brief']
-    return words > 2000 or brief['judge_requested'] or bool(brief['risks']) or len(set(brief['languages'])) > 1
+    return brief['judge_requested'] or 'material-interpretation' in brief['risks']
 
 
 def provenance(root):

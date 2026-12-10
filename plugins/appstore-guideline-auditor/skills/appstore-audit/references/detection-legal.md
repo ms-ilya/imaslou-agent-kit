@@ -99,8 +99,12 @@ directory holds the file, grade it PROBABLE, and say in `unconfirmed` that the
 file's target membership was not read. A key missing from a widget's Info.plist
 for a call the app makes is not a finding.
 
-The evidence is **the call site**, not the plist. The developer needs the line
-that will crash.
+Use the API names below to locate candidates. Trace the concrete operation that
+requests permission or accesses protected data and cite its call site. For camera
+access, `AVCaptureDevice.requestAccess(for: .video)` or creating an
+`AVCaptureDeviceInput` for video provides that evidence. A call to
+`AVCaptureDevice.default(for: .video)` alone locates a device. Follow its uses
+before reporting a missing usage description. [Apple’s capture authorization documentation](https://developer.apple.com/documentation/avfoundation/requesting-authorization-to-capture-and-save-media)
 
 | API | Key |
 |---|---|

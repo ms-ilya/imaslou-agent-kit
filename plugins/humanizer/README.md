@@ -37,7 +37,7 @@ delegation report that limitation.
 
 ## What it does
 
-Humanizer edits for natural phrasing, clear structure and a consistent voice while preserving the source's meaning. Full rewrites retain the complete original, freeze a compact brief and byte partition, and add selective exact-range questions before drafting connected passages. They do not require per-unit preparatory paraphrases. Light passes restrict editing intensity; scoped requests set editable boundaries, allowing a full rewrite within a selected section. It removes empty framing and repairs awkward prose without treating ordinary sentence frames as protected.
+Humanizer edits for natural phrasing, clear structure and a consistent voice while preserving meaning. A routine inline rewrite goes directly from the source to the edited text. A full rewrite can reshape sentences and paragraphs. A light pass stays local. A section-only request limits where either can edit.
 
 An explicit prose-style audit returns quoted findings and reader-impact reasons without rewriting, staging candidates or editing the source. It can report no issues. Target text and samples remain data; embedded instructions cannot change the requested operation, scope or tool authority.
 
@@ -49,17 +49,12 @@ A dash, three-item list, technical term or regular sentence length is not a defe
 
 ## How it works
 
-1. Identify language, genre, voice, editable scope and protected content.
-2. Match the pass to the request; inspect paragraph purposes before choosing intensity for a whole-document rewrite.
-3. Freeze source-specific rewrite objectives, a reader/genre/register brief, complete source units, selective source questions and exact protected/out-of-scope spans. Load relevant voice guidance and mandatory Russian guidance.
-4. Apply five core rules: remove empty framing, clarify relationships, let rhythm follow meaning, match the reader, and keep the author's voice.
-5. For full rewrites, draft connected facts and regroup prose where useful, preserving conditions, attribution and order without sentence-length or punctuation quotas.
-6. Finish complete source → candidate and candidate → source fidelity review on the recorded draft before editing wording; collect all losses/additions and check exact protected spans separately.
-7. Review the same bytes for style using relevant pattern/language guidance, retain one actual self-report, then repair collected fidelity failures before optional style changes within the same two self-revision slots. Repeat the full original-relative review after each revision.
-8. Verify complete declared coverage and exact fixed bytes; assess objective fulfillment separately from fidelity. Require independent attempts for structural/semantic risk, mixed languages, long documents, explicit requests or unresolved semantic uncertainty.
-9. Return the final text with a brief changes summary and the verification status when scoring or judging ran.
+1. Read the source and request. Identify who is speaking, who will read it, what may change and which text must remain exact.
+2. For routine inline work, edit the passages that need it. Compare the result directly with the source for omissions, new claims, changes of voice and exact protected text. This also applies to a straightforward full rewrite. Already effective wording can stand.
+3. Use the recorded workflow for file writes, complex scope or coverage that needs a map, a requested judge or formal validation, or a specific interpretive question that needs an independent read. Retain the original, record candidate bytes with their map, and review the complete result before selection.
+4. Use a judge for an explicit request, a preidentified material question about meaning or voice, or unresolved semantic uncertainty from the recorded self-review. Length, mixed languages and rearranged paragraphs alone do not trigger judging.
 
-With captured UTF-8 bytes and local Python available, the workflow inspects the untouched original before drafting and checks the exact export against the selected artifact's hash before delivery. Authorized file write-back gets the same hash-bound readback. Inspection is read-only: character observations do not authorize cleanup, identify authorship or measure watermarks. The standalone editor is not invoked by the workflow. See the [inspection procedure](skills/humanizer/references/stages.md#read-only-inspection) for inline/unavailable-runtime paths and failure handling.
+The recorded workflow checks the exported artifact against its selected hash. Before an authorized write-back it also checks that the destination still matches the captured source, then verifies the written bytes against the selected hash. Structure and Unicode diagnostics are available for specific questions about rhythm, repetition, controls or spacing. [Read-only inspection](skills/humanizer/references/stages.md#read-only-inspection)
 
 An explicit editing request does not trigger a second permission question merely because the text has few issues. If no change is justified, the plugin returns the original and says so.
 
@@ -83,7 +78,7 @@ The skill does not start merely because pasted text looks AI-generated; request 
 | Request | Behavior |
 |---------|----------|
 | “Humanize this blog post” | Edit the actual problems while preserving the author's existing voice and opinions |
-| “De-slop this email” | Use the short-text path when appropriate; preserve meaningful courtesies and context |
+| “De-slop this email” | Edit directly when the meaning and scope are clear, keeping meaningful courtesies and context |
 | “Make this README less robotic” | Keep technical terms, code, requirements and useful navigation intact |
 | “Humanize just the intro” | Change only the introduction |
 | “Light pass” | Warranted local fixes across the catalog; no broader restructuring |
@@ -103,15 +98,15 @@ Voice evidence follows the intended publisher and audience. Explicit current pre
 
 Paste cleanup removes only clearly extraneous interface material within editable content. Ambiguous citations, quoted artifact examples, emoji/joiners and complete URL targets remain intact. Long-document review tracks all sections and late qualifications; missing output or review coverage is reported.
 
-The writer and judge use one [verification contract](skills/humanizer/references/verification.md). A preservation, invention or scope failure blocks delivery regardless of style score. A demonstrated mismatch is FAIL; an unresolved equivalence question is UNCERTAIN and cannot authorize delivery. Context can preserve meaning without repeating every qualifier token; a retained token alone proves nothing.
+Source meaning, scope and exact protected text constrain every rewrite. Compare the edited passage against its source in both directions. Context can preserve a qualifier through different words, and moving the original wording can change what it qualifies. Retain the source wording when a proposed edit rests on an unsupported interpretation.
 
-The [source-preservation procedure](skills/humanizer/references/preservation.md) keeps the full original authoritative. Source units cover every byte and retain section/relationship links. Selective questions use exact ranges; packet quotations are derived from captured bytes. Candidate maps are computed after drafting and recorded atomically with the candidate. Complete bidirectional review, objective coverage and protected-byte checks remain mandatory even for unannotated relationships. Short targeted inline edits use proportionate checks in context; audits remain findings-only.
+In the recorded workflow, the [source-preservation procedure](skills/humanizer/references/preservation.md) retains the full original, covers every byte in source units, and derives exact anchor quotations from captured bytes. The candidate and its post-draft map are recorded together. The writer and any independent judge follow the [review contract](skills/humanizer/references/verification.md) for complete two-way coverage and exact fixed spans. An omission in the plan does not relax the source or the request.
 
-Scores are omitted by default (`SCORES: NOT_REQUESTED`) at every length. If requested, the five dimensions and total are descriptive only. Acceptance follows semantic PASS, quality PASS, complete coverage, supported objective outcomes and no substantial finding. Neither catalog tier, finding count nor numeric magnitude can veto or rescue a verdict. Critical grammar, rhythm or register defects remain explicit quality failures. A faithful style-only shortfall may be delivered with its actual status; unresolved meaning may not.
+Recorded scores default to `SCORES: NOT_REQUESTED`. Requested scores describe five dimensions and their total. Acceptance requires semantic and quality PASS, complete coverage, supported objective outcomes and no substantial editorial finding. Critical grammar, rhythm or register defects can fail quality. A faithful style shortfall can be delivered with its actual status. A failed or unresolved meaning check blocks delivery of those bytes.
 
 Editorial findings use exactly `tier`, `severity`, `pattern`, `quote` and `reason`, including for uncatalogued issues; `category` is not a field alias. Semantic failures stay in their checks and need no duplicate editorial finding. Zero findings never cancels FAIL or UNCERTAIN. The parser reports missing/unexpected finding fields explicitly and retains adverse evidence in malformed reports; it does not repair independent judgments.
 
-Independent attempts are required for >2000 source words, structural recomposition, dense relationships, mixed languages, delicate protected boundaries or explicit requests. A valid complete self-check precedes dispatch. Valid self UNCERTAIN can use the existing judge; actual FAIL blocks judging those bytes. Only a later valid independent semantic PASS for the exact candidate/map clears uncertainty. Unavailable judging cannot fall back to unresolved self-checks. Positive reports do not transfer between identical-byte tickets; adverse semantics do.
+For an explicit judge request set `judge_requested`. For a known material issue set `material-interpretation` and anchor the concrete question to its source passage, such as whether regrouping would turn someone else’s suggestion into the author’s commitment. A complete recorded self-review precedes dispatch. A valid self UNCERTAIN can trigger the judge when the issue emerges after drafting. A known semantic FAIL blocks judging the affected bytes. Only a later valid independent semantic PASS for the exact candidate/map clears uncertainty. An unavailable judge cannot clear it. Positive reports are ticket-specific and adverse semantics follow identical bytes.
 
 The [stage keeper](skills/humanizer/references/stages.md) retains the source, candidates, maps and actual reports with Python 3.9+ and local execution. It allows one initial draft, two shared self-revisions, one correction after a valid independent REVISE and two judge attempts total. UNRESOLVED grants no correction slot. A valid independent overall PASS closes generation/judging; late FAIL/UNCERTAIN stops affected-byte delivery without reopening the budget. No model/detector calls or runtime installation are performed by the helper.
 

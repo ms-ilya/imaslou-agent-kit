@@ -1,7 +1,6 @@
 # ABOUTME: The exact layout of an audit report — verdict first, then findings, then the checklist.
 
-Loaded in Phase 4 when the section layout is needed. The ordering is the
-substance here, not decoration.
+Use when preparing the report from validated category results.
 
 ## Why the verdict comes first
 

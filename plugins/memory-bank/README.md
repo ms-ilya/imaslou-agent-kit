@@ -86,23 +86,9 @@ Per-feature documentation lives in one folder per feature:
 
 ### What happens when you document a feature
 
-1. The agent searches the codebase for all files related to the feature, trying camelCase, PascalCase, snake_case, and kebab-case variants.
-2. It shows discovered files and asks for confirmation before proceeding.
-3. Files are read using a tiered strategy: full read for core files, targeted read for secondary ones.
-4. The three feature documentation files are generated or updated.
-5. A verification pass runs next. Every file path is checked via Glob, every type name via Grep, and behavioral claims are traced via Read.
-6. Anything unverifiable is flagged with `⚠️ INFERRED` or removed.
-7. The root WIKI.md and other root files are updated.
+The agent locates the feature’s source and tests, proposes the discovered scope and waits for confirmation before deep analysis. An explicitly approved file set is sufficient. It checks paths and declarations at their actual locations, follows behavior through the implementation, then reconciles the three feature documents and affected root links. It preserves current content, user-supplied plans and the feature’s curated decisions.
 
-## Accuracy verification
-
-Every update includes a check against fabrication:
-
-- **File paths** - each path in the docs is confirmed to exist on disk
-- **Type names** - every class, struct, protocol, and enum is searched for in source files
-- **Behavior descriptions** - traced back to actual code
-- **Unverifiable content** - flagged with `⚠️ INFERRED` (with notes on what was verified) or removed
-- **Verification summary** - shown after each file with pass/fail counts; the threshold is 30% or fewer INFERRED entries
+One source observation can support several documents. A useful inference identifies both the observed evidence and what remains uncertain. The result reports the changes, relevant evidence and open questions together. Root refreshes only update the shared project documents. A status question can be answered from the relevant notes or source without writing files.
 
 ## Capabilities used
 
@@ -147,7 +133,7 @@ your-project/
 - Run `/memory-bank:update-memory-bank-system` periodically to refresh root-level docs.
 - Commit the `memory-bank/` folder to the repo. It is meant to be shared.
 - DECISIONS.md is manually curated; The agent will not auto-populate it. Use `/memory-bank:add-decision` to record decisions explicitly.
-- The verification step takes extra time but prevents fabricated information.
+- The [evidence guide](skills/memory-bank/references/verification.md) explains how to distinguish source-backed claims, inferences and maintainer decisions.
 
 ## Design
 

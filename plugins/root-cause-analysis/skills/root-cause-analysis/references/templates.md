@@ -1,94 +1,30 @@
-# RCA Templates
+# RCA report template
 
-Read this file once at the start of Phase 3 (Report & Solutions) for Standard/Full scope. Do not read for Quick scope.
-
-## RCA Report Template
-
-Use this for Standard and Full scope RCA reports written to file.
+Use the sections that help explain this incident. Cite the same observation by its source or evidence ID wherever the report relies on it. Put the conclusion and its limits at the top.
 
 ```markdown
-# RCA: [Issue Title]
+# RCA — [issue]
 
 ## Summary
-> 1-3 sentence description of the incident and root cause.
+[Observed failure, who or what was affected, and the diagnosis or leading uncertainty.]
+Confidence: [High / Medium / Low] — [why the evidence supports this assessment].
 
-## Severity
-<!-- P1 Critical: Data loss, security breach, complete outage, or widespread user impact -->
-<!-- P2 Major: Significant functionality broken, affects many users, no workaround -->
-<!-- P3 Minor: Edge case, minor degradation, cosmetic issue, or easy workaround available -->
-[P1 Critical / P2 Major / P3 Minor]
-
-## Impact
-- **Duration:** [How long the issue persisted]
-- **Scope:** [What was affected — users, features, services]
-
-## Symptom
-[What was observed — error messages, behavior, metrics]
-
-## Timeline
-| Time/Commit | Event |
-|-------------|-------|
-| [timestamp or SHA] | [What happened] |
-
-## Evidence Ledger
-[Paste the evidence ledger maintained during investigation]
-
-## 5 Whys Analysis
-[Filled from the 5 Whys analysis in Phase 2]
+## Impact and timeline
+[Scope and duration where known. Use the project's severity scale when available.
+Otherwise P1 denotes critical impact, P2 major impairment and P3 limited impact.
+Leave severity unassessed when impact is unknown.]
+[For incidents, list the observed trigger, onset and recovery times where known.]
 
 ## Root Cause
-[The underlying systemic issue. Must explain ALL observed symptoms.]
+[Explain the trigger, mechanism and resulting symptom. Cite the evidence for each
+material link. Include a contributing factor when it explains impact or recovery.]
 
-**Confidence:** [High / Medium / Low]
-**Evidence strength:** [N] independent sources support this finding
+## Evidence
+[Source or ID | observation | what it establishes. Include the result of a
+discriminating check, or the existing evidence that settles the question.]
 
-## Assumptions & Limitations
-- [What was assumed but not verified]
-- [What couldn't be investigated and why (e.g., no access to production logs)]
-- [Hypotheses that need further validation — reference ⚠️ HYPOTHESIS items from evidence ledger]
-
-## Contributing Factors
-| Factor | Category | Evidence |
-|--------|----------|----------|
-| [factor] | Code / Data / Infrastructure / Process | [evidence ID or file path] |
-
-## Solutions
-
-### Immediate (done or in progress)
-- [ ] [Fix the symptom]
-
-### Short-term (prevent recurrence)
-- [ ] [Add test, alert, validation]
-
-### Long-term (systemic fix)
-- [ ] [Process change, architecture improvement, monitoring]
-
-## Prevention Checklist
-- [ ] Root cause fix verified
-- [ ] Regression test added
-- [ ] Monitoring/alerting covers this failure mode
-- [ ] Related code reviewed for similar patterns
-- [ ] Team informed
+## Recommended actions
+[Proposed action | causal link addressed | how to verify the result.]
 ```
 
----
-
-## Follow-Up Checklist
-
-Use this at the end of any Standard/Full RCA report to verify completeness.
-
-```
-[ ] Incident details documented
-[ ] Timeline established
-[ ] Evidence ledger complete (all findings have source)
-[ ] Git history analyzed (git log/blame)
-[ ] Root cause identified with confidence rating
-[ ] Contributing factors listed with evidence
-[ ] Hypotheses explicitly marked (⚠️ HYPOTHESIS)
-[ ] Assumptions and limitations documented
-[ ] Immediate fix applied or described
-[ ] Short-term prevention planned
-[ ] Long-term systemic fix identified
-[ ] Solutions prioritized by impact/effort
-[ ] RCA report written to rca-reports/
-```
+For a partial report, use **Root Cause (Inconclusive)** as the diagnosis heading. Give the established portion of the chain, the competing explanations or missing link, and why existing evidence leaves the question open. Under **Recommended Next Steps**, name the most useful observation or experiment and what each outcome would tell us. Keep any recommendations conditional on the evidence they require.

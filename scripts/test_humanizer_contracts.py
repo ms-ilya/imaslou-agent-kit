@@ -154,16 +154,16 @@ class PreservationContracts(unittest.TestCase):
         self.assertEqual(analysis['editorial_status'], 'style-shortfall')
         self.assertIsNone(analysis['total'])
 
-    def test_risk_routing_does_not_depend_on_scores(self):
-        plan = plan_for(b'Short.')
-        self.assertFalse(self.contracts.judge_required(plan, 100))
-        self.assertTrue(self.contracts.judge_required(plan, 2001))
-        for risk in self.contracts.RISKS:
-            changed = copy.deepcopy(plan)
-            changed['brief']['risks'] = [risk]
-            self.assertTrue(self.contracts.judge_required(changed, 5))
-        plan['brief']['languages'] = ['en', 'ru']
-        self.assertTrue(self.contracts.judge_required(plan, 5))
+    def test_material_interpretation_requires_an_anchored_source_question(self):
+        source = b'The team may test.'
+        plan = plan_for(source)
+        plan['brief']['risks'] = ['material-interpretation']
+        with self.assertRaisesRegex(ValueError, 'anchored source question'):
+            self.contracts.validate_plan(plan, source)
+        plan['anchors'] = [{'id': 'a1', 'spans': [{'start': 0, 'end': len(source)}],
+                            'question': 'Does the team commit to testing?'}]
+        self.contracts.validate_plan(plan, source)
+        self.assertTrue(self.contracts.judge_required(plan))
 
 
 class KeeperPrerequisites(unittest.TestCase):
@@ -179,21 +179,23 @@ class KeeperPrerequisites(unittest.TestCase):
         self.assertEqual(result.returncode, status, result.stderr.decode())
         return json.loads(result.stdout) if not status else result.stderr.decode()
 
-    def start(self, source=b'The team may test.', risk=None, fixed=False):
+    def start(self, source=b'The team may test.', *, plan=None, candidate=None, fixed=False):
         (self.base / 'source').write_bytes(source)
-        plan = plan_for(source)
-        if risk:
-            plan['brief']['risks'] = [risk]
+        if plan is None:
+            plan = plan_for(source)
+        if candidate is None:
+            candidate = source
+        (self.base / 'candidate').write_bytes(candidate)
         if fixed:
             plan['fixed'] = [{'id': 'p1', 'start': 0, 'end': len(source), 'kind': 'out-of-scope'}]
         (self.base / 'plan').write_text(json.dumps(plan))
         self.call('init', self.run, '--original', self.base / 'source', '--plan', self.base / 'plan')
         ticket = self.call('reserve', self.run, '--kind', 'initial', '--reason', 'Synthetic offline fixture.')['ticket']
-        mapping = mapping_for(source, source)
+        mapping = mapping_for(source, candidate)
         if fixed:
             mapping['fixed'] = [{'id': 'p1', 'start': 0, 'end': len(source) - 1}]
         (self.base / 'map').write_text(json.dumps(mapping))
-        self.call('record', self.run, '--ticket', ticket, '--text', self.base / 'source', '--mapping', self.base / 'map')
+        self.call('record', self.run, '--ticket', ticket, '--text', self.base / 'candidate', '--mapping', self.base / 'map')
         return ticket
 
     def review(self, ticket, body=None):
@@ -206,16 +208,41 @@ class KeeperPrerequisites(unittest.TestCase):
         self.assertIn('complete a valid self-check', failure)
         self.assertEqual(self.call('status', self.run)['counts']['judge'], 0)
         self.review(ticket)
-        self.call('reserve', self.run, '--kind', 'judge', '--candidate', ticket, '--reason', 'Fixture.')
+        self.call('reserve', self.run, '--kind', 'judge', '--candidate', ticket,
+                  '--reason', 'Subsequent user request: "Have a second reader check my tone."')
 
-    def test_long_document_cannot_export_without_required_attempt(self):
-        ticket = self.start(source=('word ' * 2101).encode())
+    def test_long_bilingual_rewrite_can_export_after_passing_self_review(self):
+        source = ('We may test. Возможно, проверим.\r\n' * 425).encode()
+        candidate = source.replace(b'may', b'might', 1)
+        plan = plan_for(source)
+        plan['brief'].update(intensity='full', languages=['en', 'ru'],
+                             risks=['structural-recomposition', 'dense-relationships',
+                                    'mixed-language', 'protected-boundaries'])
+        ticket = self.start(source, plan=plan, candidate=candidate)
+        self.review(ticket)
+        state = self.call('select', self.run, '--candidate', ticket, '--decision', 'promote', '--reason', 'Fixture.')
+        self.assertFalse(state['independent_required'])
+        self.assertEqual(state['counts']['judge'], 0)
+        self.assertEqual(state['selected']['verification'], 'self-checked')
+        self.call('result', self.run, '--output', self.base / 'export')
+        self.assertEqual((self.base / 'export').read_bytes(), candidate)
+
+    def test_short_explicit_request_still_requires_an_independent_attempt(self):
+        source = b'The team may test.'
+        plan = plan_for(source)
+        plan['brief']['judge_requested'] = True
+        ticket = self.start(source, plan=plan)
         self.review(ticket)
         failure = self.call('select', self.run, '--candidate', ticket, '--decision', 'promote', '--reason', 'Fixture.', status=2)
         self.assertIn('required independent attempt', failure)
 
     def test_required_risk_review_can_be_unavailable_but_never_labeled_independent(self):
-        ticket = self.start(risk='structural-recomposition')
+        source = 'Я пока не готова обещать это от имени команды.'.encode()
+        plan = plan_for(source)
+        plan['brief'].update(languages=['ru'], risks=['material-interpretation'])
+        plan['anchors'] = [{'id': 'a1', 'spans': [{'start': 0, 'end': len(source)}],
+                            'question': "Does this still sound like one speaker's hesitation to promise on the team's behalf?"}]
+        ticket = self.start(source, plan=plan)
         self.review(ticket)
         self.call('select', self.run, '--candidate', ticket, '--decision', 'promote', '--reason', 'Fixture.', status=2)
         judge = self.call('reserve', self.run, '--kind', 'judge', '--candidate', ticket, '--reason', 'Risk requires review.')['ticket']

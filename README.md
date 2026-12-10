@@ -27,19 +27,14 @@ Two plugins for reviewing iOS/Swift code. They differ in what they review and ho
 
 | Plugin | Reviews | Approach | Best for |
 |--------|---------|----------|----------|
-| [ios-quick-review](./plugins/ios-quick-review) | Uncommitted changes (default), commits, PRs | 8 phases, parallel batches for large diffs | Work-in-progress code, small diffs, scope mapping |
-| [ios-comprehensive-review](./plugins/ios-comprehensive-review) | Committed branch/PR history only | 5 specialized agent roles across 4 stages | Large PRs, cross-file analysis, resumable reviews |
+| [ios-quick-review](./plugins/ios-quick-review) | Uncommitted changes (default), commits, PRs | Review the diff and trace affected behavior into callers | Work in progress and focused reviews |
+| [ios-comprehensive-review](./plugins/ios-comprehensive-review) | Committed branch/PR history only | Four resumable stages with specialist and independent checks | Large PRs and cross-file analysis |
 
 `ios-comprehensive-review` uses `git diff base...head` and only sees committed history. Uncommitted or staged changes are not included. To review uncommitted work, use `ios-quick-review` or commit first.
 
 #### [ios-quick-review](./plugins/ios-quick-review)
 
-Step-by-step code review that adjusts depth based on diff size.
-
-- 8 phases: acquire changes, map scope, then review correctness, architecture, naming, dead code, performance and side effects/compliance
-- Adapts to diff size: small diffs get a quick combined pass; large diffs are split across parallel agents
-- Presents scope before deep analysis; asks for confirmation when the target is ambiguous or the diff is large
-- Searches the entire codebase to find every call site for each changed function or variable
+Reviews the requested diff for actionable issues. It traces changed contracts to the callers they affect, checks Swift-specific behavior against the target's settings, and reports each finding once. Ambiguous targets are clarified before analysis.
 
 **Skills:**
 
@@ -55,7 +50,7 @@ Auto-triggers only for Swift/iOS codebases.
 
 #### [ios-comprehensive-review](./plugins/ios-comprehensive-review)
 
-Multi-agent code review using 5 specialized agent roles across a 4-stage pipeline, with parallel work within stages. Can resume if interrupted.
+Four resumable stages extract the committed diff, review files, trace cross-file effects and verify findings. The full command uses the same stage instructions as the standalone commands.
 
 - Per-file analysis: unused code, force unwraps, memory leaks, threading, Swift Concurrency (`@Sendable`, actor isolation, continuations), naming
 - Cross-file analysis: duplicate code, breaking API changes (including deleted functions), design violations with over-engineering check
@@ -70,7 +65,7 @@ Multi-agent code review using 5 specialized agent roles across a 4-stage pipelin
 | `/ios-comprehensive-review:review-all <PR number>` | "Review PR <number>", "Full iOS review for branch developer against main" |
 | `/ios-comprehensive-review:review-all --base <branch>` | Review current branch against base |
 
-`/ios-comprehensive-review:review-all` runs all 4 stages in one command with progress tracking.
+`/ios-comprehensive-review:review-all` runs all four stages and resumes matching captured results after an interruption.
 
 Individual stage commands for debugging, partial re-runs, or splitting across sessions:
 
@@ -99,7 +94,7 @@ Distinct from the two review plugins above. They ask whether your Swift is good;
 - Every finding carries **two independent grades** — a severity, and how firmly code evidence supports it: `PROVEN` (a file and line, or a required thing confirmed absent), `PROBABLE` (the pattern matched but the finding says *which* context it could not confirm), `MANUAL` (undecidable from code — routed to a checklist, never into the findings list)
 - Nothing is dropped for being uncertain; uncertainty is labelled, so a wide net does not cost you a report where a guess and a fact look identical
 - **Guideline anchors are checked against retrieved text.** Each run checks that cited numbers exist and are not marked intentionally omitted. This does not verify that a clause's meaning still matches the rule; non-numbered policy requirements are tracked separately
-- Resolves Apple's guidelines and policy pages by **search, then fetch**, so a requirement announced after the plugin shipped is still reached. A run that cannot reach them still completes, recording per source whether each citation was verified
+- Reads Apple’s current guidelines directly and searches for relevant policy updates. The checker accepts Apple's HTML and numbered Markdown. Offline reports label citations unverified.
 - **Every shipping target separately** — ITMS-91053 is evaluated per target by an automated scanner, so a widget extension is a separate product and gets its own privacy-manifest check
 - Regional and dated requirements name their storefront/date and source status. Fetched policy pages are marked `retrieved`; the checker does not verify their meaning
 - Refuses cross-platform projects by name rather than auditing them badly — Flutter, React Native, Expo, Kotlin Multiplatform, .NET MAUI, Cordova/Ionic, Capacitor, Unity
@@ -156,11 +151,11 @@ Plugins for saving project knowledge and debugging notes so they persist across 
 
 #### [memory-bank](./plugins/memory-bank)
 
-Documentation system that records the current state of a project, organized by feature. Every claim is checked against actual source code.
+Records the observed state of a project by feature and keeps maintainer plans and decisions identifiable.
 
 - Creates a structured `memory-bank/` folder with per-feature documentation
 - Deep code analysis: architecture, data flow, key types, dependencies, tests
-- Accuracy verification: every file path, type name, and behavior description is checked against real code
+- Verify paths, types and behavior against current code. Reuse an observation across documents while the evidence still applies.
 - Root-level docs: WIKI index, system patterns, tech context, troubleshooting
 
 **Skills:**
@@ -184,8 +179,8 @@ Debugging notebook that saves investigation notes across sessions.
 - Creates `.scratchpads/` directory with one markdown file per issue (`SP-<issue-name>.md`)
 - Tracks failed attempts, edge cases, related files, and design decisions
 - On resolution, cleans up into a solution summary (moved to `resolved/`)
-- Re-reads from disk on every call, so multiple concurrent sessions are safe
-- Auto-shrinks at 150+ lines to keep AI context usage low
+- Updates the selected journal against its current disk contents and preserves existing investigation history.
+- Records outstanding checks as pending, including when the user explicitly agrees to archive them.
 
 **Skills:**
 
@@ -205,42 +200,39 @@ Plugins for in-depth analysis, challenging ideas from multiple angles, and findi
 
 #### [multi-agent-debate](./plugins/multi-agent-debate)
 
-Multi-agent debate that analyzes topics from genuinely different perspectives.
+Compare independent opinions on a decision and see which evidence supports the recommendation.
 
-- Launches independent participants instructed to produce text without tools; host enforcement differs (see the plugin README)
-- 10 built-in thinking styles give agents distinct personalities and reasoning patterns
-- 3-round debate: Opening Positions, Cross-Examination, Rebuttals (or 2-round quick mode)
-- If agents agree too early after Round 1, the panel is reshuffled to force real disagreement
-- A neutral Judge delivers a verdict with direct quotes, confidence level, minority opinions, and conditions that would change the answer
-- Post-debate options: go deeper, challenge the verdict, add a new agent, or export to markdown
+- Two or more participants assess the same question independently. Each gets a different lens and can reach the same conclusion.
+- When a disagreement could change the decision, Quick allows up to one targeted exchange and Full allows up to two. Either can finish after the openings.
+- The Judge explains the recommendation, confidence, any material dissent, and what would change the answer.
+- Ask to explore an open question, challenge the verdict, add a perspective, or export the actual debate to Markdown.
 
-**Skills and agents:**
+**Skills and agents**
 
 | Component | Name | Trigger |
 |-----------|------|---------|
 | Skill | `/multi-agent-debate:multi-agent-debate` | "debate this", "red team", "devil's advocate", "steelman", "argue both sides" |
 | Agent | `debate-agent` | Spawned automatically by the skill for each participant |
 
-**Works with:** Any topic; technical decisions, strategies, proposals, tradeoffs
+**Works with** technical decisions, strategies, proposals and tradeoffs.
 
 ---
 
 #### [root-cause-analysis](./plugins/root-cause-analysis)
 
-Finds the real cause of bugs and incidents using the 5 Whys method and structured reports.
+Investigates why bugs and incidents happened and shows which observations support each conclusion.
 
-- Guides investigation from observed symptom to actual root cause using the 5 Whys technique
-- Groups contributing factors into categories: Code, Data, Infrastructure, Process, People
-- 4 phases: understand the symptom, gather evidence, build the 5 Whys chain, then report causes and proposed solutions
-- Structured report with timeline, impact, solutions, prevention plan
+- Tests plausible causes against the affected code path, incident evidence and relevant changes
+- Distinguishes established causes from open hypotheses and names the check that could resolve an uncertainty
+- Recommends mitigation for the observed impact and remediation for the supported cause
 
 **Skills:**
 
 | Skill | What it does |
 |-------|--------------|
-| `/root-cause-analysis:root-cause-analysis` | Guided analysis with 5 Whys, fishbone diagram, and RCA report |
+| `/root-cause-analysis:root-cause-analysis` | Quick investigations return inline findings. Standard and Full investigations write a report, including a partial report when a material cause remains unresolved. |
 
-**Works with:** Any project; production incidents, repeated bugs, performance issues, post-incident reviews
+**Works with** production incidents, recurring bugs, performance regressions and post-incident reviews in any project.
 
 ---
 
@@ -250,20 +242,17 @@ Finds the real cause of bugs and incidents using the 5 Whys method and structure
 
 Rewrites prose for natural phrasing, clear structure and a consistent voice while preserving meaning. Supports full rewrites, light edits, scoped file changes and read-only style audits.
 
-- 23 contextual review prompts: 8 Tier 1 and 15 Tier 2 patterns; ordinary words, punctuation and sentence lengths are not defects on their own
-- Full rewrites retain the complete source, a compact reader/genre/register brief and selective exact anchors, then recompose connected facts; light and scoped requests retain their boundaries
-- Explicit English/Russian guidance and conditional supplied-sample matching; no fabricated persona, imported sample facts or forced casualness
-- Independent-judge attempts for sources over 2,000 words, structural or semantic risk, mixed languages, explicit requests or unresolved meaning; unavailable review is disclosed
-- Acceptance follows fidelity, quality and finding severity; optional scores are descriptive. Unresolved meaning blocks delivery
-- Hard checks cover attribution, uncertainty, numbers, relationships, protected content and scope; at most two self-revisions, one correction after an independent REVISE and two judge attempts
-- A bundled Python standard-library keeper retains every new candidate and actual report, blocks known hard-failure judging and freezes reservations after PASS; read-only inspection checks source/export identity without model or detector calls
+- Routine inline edits go directly from source to draft. A full rewrite can reshape connected prose, and a light pass stays local. Both compare the final text with the original for meaning, voice and exact protected text.
+- English and Russian retain their own idiom and register. Supplied samples guide expression. The pattern catalog and language references are available for concrete editorial questions.
+- Independent review applies on request, for an anchored material question about interpretation, or when equivalence remains uncertain after comparison. Unresolved fidelity blocks delivery of the affected text.
+- File writes and edits needing recorded coverage retain source and candidate bytes, scope maps and reviews. Write-back checks the destination for concurrent changes and verifies the exact selected bytes.
 
 **Skills and agents:**
 
 | Component | Name | Trigger |
 |-----------|------|---------|
 | Skill | `/humanizer:humanizer` | "humanize this", "de-slop", "sounds like AI", "too robotic", "reads like ChatGPT", "make it sound natural" |
-| Agent | `judge` | Independent editorial and source-fidelity review when required by length, risk, uncertainty or explicit request |
+| Agent | `judge` | Independent comparison for a consequential meaning or voice question, or on explicit request |
 
 **Works with:** English and Russian prose, including newsletters, documentation, emails and mixed-language files. Other languages receive conservative editing with disclosed limits. Detector passage and human authorship are not guaranteed.
 
@@ -280,6 +269,13 @@ With a plugin-capable Codex CLI, run in your terminal:
 
 ```sh
 codex plugin marketplace add ms-ilya/imaslou-agent-kit
+codex plugin add <plugin-name>@imaslou-agent-kit
+```
+
+To update an installed plugin from GitHub, refresh the marketplace snapshot and install the new version.
+
+```sh
+codex plugin marketplace upgrade imaslou-agent-kit
 codex plugin add <plugin-name>@imaslou-agent-kit
 ```
 

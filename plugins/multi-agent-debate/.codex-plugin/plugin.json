@@ -1,7 +1,7 @@
 {
   "name": "multi-agent-debate",
-  "description": "Structured multi-agent debate that spawns parallel LLM agents for adversarial analysis and synthesis.",
-  "version": "2.1.0",
+  "description": "Compares independent assessments of a decision, tests disagreements that could change the answer, and gives a recommendation with calibrated confidence.",
+  "version": "2.2.0",
   "author": {
     "name": "Ilya"
   },
@@ -18,8 +18,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Multi Agent Debate",
-    "shortDescription": "Structured multi-agent debate that spawns parallel LLM agents for adversarial analysis and synthesis",
-    "longDescription": "Structured multi-agent debate that spawns parallel LLM agents for adversarial analysis and synthesis.",
+    "shortDescription": "Compares independent assessments of a decision, tests disagreements that could change the answer, and gives a recommendation with calibrated confidence",
+    "longDescription": "Compares independent assessments of a decision, tests disagreements that could change the answer, and gives a recommendation with calibrated confidence.",
     "developerName": "Ilya Maslau",
     "category": "Productivity"
   }
