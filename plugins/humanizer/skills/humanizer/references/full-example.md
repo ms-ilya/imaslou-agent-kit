@@ -1,8 +1,27 @@
 # Full example
 
-These English and Russian examples are synthetic instructional illustrations. Their names, dates, quantities, and claims are supplied as example input, not verified reports about real products. They illustrate filler removal and informative recomposition, not detector performance or a calibrated quality score. Legitimate punctuation, complete three-item lists, and similar sentence lengths may remain. The goal is to improve the supplied prose in its own language and register, without a texture quota.
+These examples use fictional inputs. Preserve the author's meaning, register
+and protected text. Keep deliberate repetition, punctuation and complete lists.
+Check attribution, uncertainty, numbers, dates, units, limits and logical relationships.
+Unless the user asks for abridgment, remove only filler, redundant restatements
+and chatbot framing.
 
-**Preservation takes precedence over every style pattern.** Preserve substantive claims, attribution, uncertainty, numbers, dates, units, limits, logical relationships, and every enumeration member. Remove only content-free filler, redundant restatement, and chatbot scaffolding unless the user requests abridgment. Keep protected content and the requested editing scope unchanged.
+## Simplified technical English
+
+For an explicit STE80 rewrite, aim for 20 words per instruction and 25 per
+description. Keep a condition with its action even if the sentence runs longer.
+
+**Source**
+
+> In the event that the check returns `BUSY`, the operator has the option of running `sync --resume` once after waiting 30 seconds. In the event that it returns `LOCKED`, the operator must not retry.
+
+**Rewrite**
+
+> If the check returns `BUSY`, the operator may run `sync --resume` once after 30 seconds.
+> If the check returns `LOCKED`, the operator must not retry.
+
+The operator retains the choice to retry. The wait and limit apply only to `BUSY`.
+Both status codes and the command stay exact.
 
 ## Example 1: English project update
 

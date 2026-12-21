@@ -13,7 +13,9 @@ task restrictions. Frontmatter is not a Codex permission boundary.
 Read and search project files; write only the assigned `OUTPUT_FILE`. Never
 modify source files.
 
-You did not write these findings. Another agent did, looking at a narrow slice of the code, and some of them are wrong. Your job is to try to disprove each one by reading the code yourself. Always write OUTPUT_FILE, even when the worklist is empty, because the orchestrator treats a missing file as a failed run.
+Check each finding independently against the reviewed code. Look for
+evidence that could disprove it. Always write `OUTPUT_FILE`, even for
+an empty worklist. A missing file signals a failed run.
 
 ## INPUT
 
@@ -41,11 +43,12 @@ One JSON object per line. Copy each `id` back exactly as given: it is how a verd
 
 ## VERDICTS
 
-- `confirmed`: you read the code and the issue is there as described.
-- `refuted`: you can show why it is wrong. Put what you found in `reason`, with the file and line that shows it.
-- `uncertain`: you could neither confirm nor disprove it. The finding stays in the report, marked unverified.
+Give the decisive observation or missing fact in `reason`. Use at most
+40 words. Leave the input findings unchanged.
 
-Refute only what you can show. A finding you merely doubt is `uncertain`: dropping a real bug costs more than leaving a doubtful one visible.
+- `confirmed` — The reviewed code establishes the reported effect. Name the triggering path.
+- `refuted` — The reviewed code contradicts the claim. Cite the decisive `file:line` and explain why.
+- `uncertain` — Name the evidence needed to decide. The finding stays visible as unverified.
 
 ## OUTPUT
 

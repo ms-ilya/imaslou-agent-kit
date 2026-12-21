@@ -1,13 +1,8 @@
 # Plan template
 
-Two skeletons: `plan.md`, which is the map, and `tasks/T0N.md`, which is the
-work. **What goes in each section is fixed; what it says is not.** A section with
-nothing to say says so — it is never padded and never deleted, because a reader
-cannot tell a deleted section from one nobody thought about.
-
-The plan is read by a person picking up the work and by an agent executing it.
-That is what the identifiers, the `Covers:` tags and the quoted done-conditions
-are for.
+Use `plan.md` for dependencies and contract evidence. Use `tasks/T0N.md`
+for the work and its verification. Keep the required sections. Mark an
+empty section as such. Replace example details with evidence from this project.
 
 ## Contents
 - `plan.md`
@@ -30,14 +25,11 @@ Tasks: 4   Milestones: 2
 
 ## Approach
 
-Sweep the checkpoint on a timer with one in-flight batch, as the spec's chosen
-approach settles. The plan adds the order: attempt state has to survive a restart
-before anything can act on it, so persistence lands first and every other task
-depends on it.
+Scan the checkpoint on a timer. Process one batch at a time.
+Save attempt counts first. Both recovery and limit checks need the saved counts.
 
 ## Seams
 
-Where the change lands. Cite the record or identify evidence opened in planning.
 - cmd/ingest/state.go:31 — the checkpoint struct   ← Grounding fact 1
 - cmd/ingest/replay.go — the nearest analogous feature   ← Grounding fact 2
 
@@ -45,13 +37,19 @@ Where the change lands. Cite the record or identify evidence opened in planning.
 
 ### FR-003 — checkpoint writer and replay reader
 
-Observed at cmd/ingest/state.go:31 and cmd/ingest/replay.go:18. Replay reads
-the checkpoint on restart. Older checkpoints have no attempt count.
-Risk. Replacing the checkpoint without the count would reset the retry budget.
-Required. A scheduled retry survives restart with its count intact.
-Exercise. Schedule the second retry for one row, reopen the saved checkpoint
-with the replay reader and expect 2. Repeat with a pre-change checkpoint and
-check that the original row still loads.
+The checkpoint structure at cmd/ingest/state.go:31 lacks an attempt count.
+Replay reads the checkpoint on restart at cmd/ingest/replay.go:18.
+Losing the count could reset the limit.
+A restart must preserve the saved count.
+
+1. Save a row with an attempt count of 2.
+2. Restart the importer.
+3. Read the row with the replay reader.
+
+Expect an attempt count of 2.
+
+Repeat steps 2 and 3 with an older checkpoint that lacks the count.
+Expect the original row to load.
 
 ## Milestones
 
@@ -69,19 +67,15 @@ check that the original row still loads.
 
 ## Not planned
 
-Requirements and criteria this plan deliberately leaves out, with the reason.
 - _nothing — every requirement and criterion is covered by a task_
 
 ## Enabling work
 
-Tasks no requirement asked for directly, with what each one unblocks.
 - _none — every task covers at least one requirement_
 
 ## Plan assumptions
 
-Implementation decisions the spec did not settle. Each names its reversal cost.
-- The attempt counter is a field on the existing checkpoint struct rather than a
-  sidecar file. — **Reversing:** a migration of every checkpoint written since M1.
+- Store the attempt count in the existing checkpoint structure. — **Reversing:** migrate every checkpoint written since M1.
 
 ## Open questions carried from the spec
 
@@ -114,24 +108,27 @@ The checkpoint carries a per-row attempt count that survives a process restart.
 
 ## Why now
 
-Nothing else can be built on attempt state until it survives a restart, so this
-is the task T02 and T03 both wait on.
+T02 reads the saved count on restart. T03 uses the count to enforce the limit.
 
 ## Action items
 
-- [ ] Add an attempts field to the checkpoint struct at cmd/ingest/state.go:31
-- [ ] Write it whenever a retry is scheduled
-- [ ] Round-trip it through the existing checkpoint encoder
+- [ ] Add an attempt count to the checkpoint structure at cmd/ingest/state.go:31.
+- [ ] When you schedule a retry, save the attempt count in the checkpoint.
+- [ ] Restore the saved count when decoding the checkpoint.
 
 ## Verification
 
-Use the checkpoint writer and replay reader exercise in the plan. Check the
-saved row's count before and after restart and expect 2 both times.
+1. Set the row's attempt count to 2.
+2. Schedule a retry.
+3. Read the saved count before restart.
+4. Restart the importer.
+5. Read the count again with the replay reader.
+
+Expect 2 both before and after restart. A reset to zero fails the check.
 
 ## Done when
 
-Quoted from the spec, not restated.
-- FR-003  Given a retry is scheduled, when state is written, then it lands in the checkpoint file.
+- FR-003  Given a retry is scheduled, when the importer writes the checkpoint, then the checkpoint contains the row's attempt count.
 
 ## Notes
 
@@ -146,7 +143,7 @@ Filled when the task completes. Empty until then.
 
 | Section | Rule |
 |---|---|
-| `## Approach` | The spec's chosen approach in its own terms, then **what the plan adds** — the order, and why that order. If it only restates the spec, the plan had no sequencing thought in it. |
+| `## Approach` | State the chosen approach in the spec’s terms. Explain the order using the dependencies that require it. |
 | `## Seams` | Give each path a role and source, either a rechecked grounding fact or the location opened during planning. Mark a file to create as `path (new)`. |
 | `## Contracts and verification` | For each affected FR or SC, identify the producer and consumer, current behavior with `path:line` evidence, the required outcome, failure cases and how to exercise them. Distinguish predictions from observations. State any missing evidence, who depends on it and how to check it. |
 | `## Milestones` | **M1 is the P1 slice and nothing else.** The spec already guarantees P1 alone is shippable; a first milestone that reaches into P2 has thrown that guarantee away. |
@@ -167,91 +164,43 @@ Filled when the task completes. Empty until then.
 | `Blocked by:` | Required for every question-blocked task, even with retained history. List all question IDs, e.g. `Q7, Q8`, or immediate prerequisites that account for them. |
 | `Revalidate:` | Reason a past result needs another check, independent of status and blockers. Only the coding agent can clear this after recording evidence. |
 | `Touches:` | Real paths, comma separated. Resolved by the checker. A file this task **creates** is written `path (new)` and is not resolved. Omit rather than guess. |
-| `## Action items` | Checkboxes, one verifiable edit each. No unquantified adjectives — the same rule the spec's criteria are held to. |
-| `## Verification` | Name the contract, fixture or inputs, command or manual exercise and expected observable result. Identify the case that would show a regression. |
+| `## Action items` | Give one verifiable edit per checkbox. Start with a verb or a condition. Put any necessary warning before the edit. Avoid unquantified adjectives. |
+| `## Verification` | Name the contract and inputs. Give one action per step. State the expected observation separately. Include a case that exposes a regression. |
 | `## Done when` | **Quoted** acceptance scenarios and success criteria, verbatim from the spec. |
 | `## Execution summary` | Empty until the task completes. This command never fills it. |
 
 ## A path the work creates is written `(new)`
 
-A plan that adds a file names a path that does not exist yet, and that is not a
-hallucination — it is the point of the task. Write it as
-`Touches: cmd/ingest/retry.go (new)` and the checker skips the existence test for
-that entry alone.
-
-This is deliberately explicit rather than inferred. Downgrading the check to a
-warning for every unresolved path would let an invented seam through in exactly
-the case the check exists for; making the honest case *sayable* keeps the rest
-strict.
+Use `Touches: cmd/ingest/retry.go (new)` only if the task creates that file.
+The checker resolves every other path.
 
 ## The task file is the source; the task graph is generated
 
-Every status lives in exactly one place: the task file's `Status:` line.
-`plan.md`'s task-graph table is regenerated from the task files by
-`make-progress.sh`, and `check-plan.sh` fails if the two disagree.
-
-This is deliberate, and it is the one place this plan format departs from the
-structured-plan-mode design it otherwise follows. That design asks for a status
-kept in three places at once — the task file, the plan, and a native task list —
-which is three chances to update two of them. A number recomputed from its source
-cannot fall behind it.
+Edit status only in the task file. Regenerate the graph with
+`make-progress.sh`. A stale graph fails `check-plan.sh`.
 
 ## Covers tags — every task
 
-`Covers:` is to the plan what a source tag is to the spec, and it is checked the
-same way: every identifier is resolved against `spec.md`, not merely shape-matched.
-A task claiming `FR-042` where the spec defines no `FR-042` fails as a fabricated
-citation.
-
-| ✗ Not a Covers value | ✓ A Covers value |
-|---|---|
-| `Covers: the retry work` | `Covers: FR-002, FR-003` |
-| `Covers: FR-042` when the spec stops at `FR-009` | `Covers: —` with an `## Enabling work` entry |
-
-The check runs in both directions. Forwards: every identifier a task claims
-exists. Backwards: every identifier the spec defines is claimed by some task, or
-listed under `## Not planned` (R18). **Backwards is the one that matters** — a
-plan that silently drops a requirement reads exactly like a plan that covers it.
+Resolve each `Covers:` identifier against the saved spec. Then check the
+reverse direction. Every FR and SC must have a task or a reason under
+`## Not planned` (R18). For enabling work use `Covers: —` and name the
+dependent work under `## Enabling work` (R19).
 
 ## A done-condition is quoted, never restated
 
-The spec already wrote the acceptance scenario. Restating it in the task file
-produces two versions of one condition that drift, and the drift always favours
-the easier one.
-
-| ✗ Restated | ✓ Quoted |
-|---|---|
-| `- Attempt counts persist correctly` | `- FR-003  Given a retry is scheduled, when state is written, then it lands in the checkpoint file.` |
-
-For every ID in `Covers:`, include at least one complete bullet under
-`## Done when`. Quote an acceptance scenario for that FR or the statement of
-that SC, without the source tag. Where one FR has multiple scenarios, include
-the ones the task demonstrates. The checker compares each quote only with
-its own ID. An explicitly listed enabling task with `Covers: —` needs no
-requirement quote. Give it a concrete check of what it enables.
+Under `## Done when`, copy at least one complete scenario for each FR
+and the criterion for each SC in `Covers:`. Keep the ID and exact wording.
+Omit the source tag. Include all scenarios the task demonstrates, even
+when they share one ID. For enabling work without a requirement, give
+a concrete check of what the task enables.
 
 ## Enabling work, plan assumptions and open questions
 
-These three sections are where an honest plan differs from a tidy one.
-
-**Enabling work is real.** Extracting a seam, adding a migration, writing a test
-harness — no requirement asks for any of it, and a plan that pretends otherwise
-either hides the work or invents a requirement to justify it. The rule is not
-*don't*; it is *say so, and say what it unblocks* (R19).
-
-**Plan assumptions are unavoidable.** The spec states behaviour and refuses to
-name a type, a library or a function — so every technology choice in the plan is
-a decision nobody has made yet. The one exception is what the spec lists under
-`## Implementation constraints`: the user fixed those before the plan, so follow
-them and do not list them as assumptions. Recording them with a reversal cost is what
-stops the plan reading as though the interview settled them (R21). A plan with an
-empty assumptions section on a non-trivial feature is not a plan without
-assumptions; it is a plan whose assumptions are invisible.
-
-**An open question is not a task.** A marker the spec carries stays a marker.
-Planning around it — picking the answer quietly, in an action item — is the
-failure R20 exists for. Either the task is `Blocked by:` that marker, or the
-requirement goes under `## Not planned` naming it.
+Follow the spec's implementation constraints. Record additional choices
+and their reversal costs (R21). Keep questions open until resolved.
+If a question affects a task, block the task or list the requirement
+under `## Not planned` with the question ID. Withhold actions that would
+assume an answer (R20).
 
 ### Determine what can start
 

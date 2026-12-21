@@ -685,6 +685,40 @@ esac
         self.assertEqual([p.name for p in work.iterdir()], ['ios-review-report.md'])
 
     @unittest.skipUnless(shutil.which('jq'), 'jq is required for comprehensive review')
+    def test_review_keeps_distinct_issues_on_one_line(self):
+        helpers = self.package('ios-comprehensive-review') / 'scripts'
+        work = self.project / '.ios-review-temp'
+        work.mkdir()
+        (work / 'pr-context.json').write_text(json.dumps({
+            'pr_number': 0, 'title': 'Rows', 'author': 'fixture',
+            'head_branch': 'topic', 'base_branch': 'main',
+            'changed_files': [{'path': 'Rows.swift', 'change_type': 'modified'}],
+        }))
+        issues = ['Empty input reaches the subscript.', 'An index equal to the count traps.']
+        (work / 'review-Rows.json').write_text(json.dumps({
+            'agent': 'file-analyzer', 'status': 'completed',
+            'findings': [{'severity': 'critical', 'category': 'Correctness',
+                          'file': 'Rows.swift', 'line': 3, 'issue': issue,
+                          'evidence': 'return items[index]'} for issue in issues],
+        }))
+        pending = self.run_script(helpers / 'findings-worklist.sh').splitlines()
+        ids = {row['issue']: row['id'] for row in map(json.loads, pending)}
+        (work / 'verdicts-1.json').write_text(json.dumps({
+            'agent': 'finding-verifier', 'status': 'completed', 'verdicts': [
+                {'id': ids[issues[0]], 'verdict': 'refuted', 'reason': 'Rows.swift:2 rejects empty input.'},
+                {'id': ids[issues[1]], 'verdict': 'uncertain', 'reason': 'Caller bounds are unknown.'},
+            ],
+        }))
+        self.assertEqual(self.run_script(helpers / 'findings-worklist.sh'), '')
+        self.run_script(helpers / 'build-report.sh')
+        report = (work / 'ios-review-report.md').read_text()
+        kept, dropped = report.split('## Dropped by verification')
+        self.assertIn(issues[1] + ' (unverified)', kept)
+        self.assertIn(issues[0], dropped)
+        self.assertIn('Rows.swift:2 rejects empty input.', dropped)
+        self.run_script(helpers / 'build-report.sh', '--check-complete')
+
+    @unittest.skipUnless(shutil.which('jq'), 'jq is required for comprehensive review')
     def test_review_preserves_unverified_findings(self):
         package = self.package('ios-comprehensive-review')
         work = self.project / '.ios-review-temp'

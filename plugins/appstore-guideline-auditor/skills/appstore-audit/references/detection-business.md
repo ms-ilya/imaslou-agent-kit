@@ -1,14 +1,8 @@
 # ABOUTME: Detection guidance and non-compliant/compliant pairs for the business rule category (Apple section 3).
 
-Loaded by the `business` subagent. One section per rule, keyed by the rule's
-`guidance` slug.
-
-Everything here turns on a distinction the code does not state: **is what is
-being sold digital or physical?** Apple's payment rules apply to digital content
-and services. A payment SDK in a food-delivery app is correct; the same SDK
-selling a subscription is a rejection. Nothing in the source says which, so most
-of this category is PROBABLE by construction, and saying what you could not
-confirm is the substance of the finding rather than a caveat on it.
+Use the rule's `guidance` slug to find the relevant section.
+For payment rules, check whether the purchase is digital or physical.
+A payment SDK alone cannot establish what the app sells.
 
 ## Contents
 
@@ -91,13 +85,13 @@ resolution as sufficient.
 
 ## external-purchase-link-unentitled
 
-An outbound link with purchase vocabulary, and no
-`com.apple.developer.storekit.external-purchase-link` entitlement.
+Confirm the outbound purchase link. Check the target's entitlements file
+for `com.apple.developer.storekit.external-purchase-link`. If the link
+matches and the key state is unknown, withhold the rule.
 
-Two legitimate routes exist: the entitlement, or the United States storefront
-allowance under 3.1.1(a). Name both in the resolution — an app shipping only to
-the US storefront may need no change at all, and telling it to apply for an
-entitlement it does not need is a bad fix.
+Give both alternatives. Apply for and add the entitlement, or remove the
+link and use In-App Purchase. For US-only distribution, include the
+catalogue's check under 3.1.1(a) before relying on the allowance.
 
 ## receipt-validated-on-device-only
 
@@ -126,34 +120,19 @@ identifiers the scan found**. A list to check beats a reminder to check.
 
 ## brazil-alternative-payment-terms
 
-MANUAL, regional and dated. Carries `applies_to.storefronts: ["BR"]` and an
-effective date, so it rests on the **policy sources** rather than the
-guidelines page — which contains no mention of Brazil or CADE at all.
-
-The item must name the storefront and carry the policy source's state from
-`CITATION_STATE`. That state is `retrieved` at most: no check compares this
-item with the policy text, so the report says the source was retrieved, and on
-a run where it was not, that it is `unverified`.
-
-Show it when the scan found Brazilian payment vocabulary — Pix, boleto,
-Mercado Pago, PagSeguro, BRL — or say it applies to any app distributed there.
+Include this MANUAL check only when the rule's payment pattern matches.
+Record the match in `found_because`. Copy the Brazilian storefront and
+effective date from `applies_to`. Use the policy state for Brazil from
+`CITATION_STATE`. A payment match alone cannot establish distribution.
 
 ## eu-core-technology-commission
 
-MANUAL, regional and dated: from October 1 2026 the Core Technology Fee is
-replaced by a 5% Core Technology Commission for developers on the EU alternative
-terms.
-
-Which terms an account is on is account state. The item exists to make the
-developer check, not to decide for them. Same policy-source verification as
-above.
+Always include this MANUAL check with its EU scope, effective date and
+policy source state. Ask which business terms the account uses and whether
+the commission applies. The project cannot establish the account's terms.
 
 ## korea-grac-rating-override
 
-MANUAL, regional and dated. Games distributed in the Republic of Korea need a
-GRAC classification number entered in App Store Connect, and Apple's October 2026
-reclassification moves some descriptors to 12+.
-
-Same policy-source verification. Show it for any app that could be distributed
-there — the cost of showing it wrongly is one line a developer skips; the cost of
-omitting it is a held submission.
+Always include this MANUAL check with its Korean scope, effective date and
+policy source state. Before distributing a game there, obtain the GRAC
+classification number and enter it in App Store Connect.

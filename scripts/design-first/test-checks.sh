@@ -88,7 +88,7 @@ P1 · Resume an interrupted import
 
 FR-001  The importer resumes from the last checkpoint on restart.
         ← Settled Q1
-FR-002  The importer retries a failed row at most 5 times over 24 hours.
+FR-002  The importer allows each row at most 5 attempts over 24 hours.
         ← Settled Q2
 FR-003  Retry state is written to the existing checkpoint file.
         ← Grounding fact 1
@@ -103,8 +103,8 @@ SC-002  A row that has failed 5 times appears in the reject file with its line n
 ## Acceptance scenarios
 
 FR-001  Given a checkpoint exists, when the importer starts, then it resumes from it.
-FR-002  Given 5 attempts have been made, when a 6th is due, then the row is rejected.
-FR-003  Given a retry is scheduled, when state is written, then it lands in the checkpoint file.
+FR-002  Given 5 attempts for a row in 24 hours, when a 6th is due in that period, then the importer skips that attempt.
+FR-003  Given a retry is scheduled, when the importer writes the checkpoint, then the checkpoint contains the row's attempt count.
 
 ## Out of scope
 
@@ -392,7 +392,7 @@ expect "a deferred question marked once passes" 0 "1 clarification marker" -- \
 smut marker-twice.md 's/^- An external retry queue\./& [NEEDS CLARIFICATION: Q12 — also marked here]/'
 expect "a deferred question marked twice is caught" 1 "more than once" -- \
   bash "$SPEC_CHECK" "$WORK/marker-twice.md" --tree "$WORK/tree.md"
-smut marker-inline.md 's/^FR-002  The importer retries a failed row at most 5 times over 24 hours\.$/& [NEEDS CLARIFICATION: the ceiling per source is open]/'
+smut marker-inline.md 's/^FR-002  The importer allows each row at most 5 attempts over 24 hours\.$/& [NEEDS CLARIFICATION: the ceiling per source is open]/'
 expect "a tagged requirement with an inline marker is caught" 1 "both a source tag and an inline marker" -- \
   bash "$SPEC_CHECK" "$WORK/marker-inline.md" --tree "$WORK/tree.md"
 smut marker-anon.md 's/NEEDS CLARIFICATION: Q12 — /NEEDS CLARIFICATION: /'
@@ -430,7 +430,7 @@ expect "a bolded identifier is still a definition" 0 "found 3 requirements" -- \
   bash "$SPEC_CHECK" "$WORK/bold-id.md" --tree "$WORK/tree.md"
 
 # "withdrawn" as an ordinary word does not exempt a requirement from its tag.
-sed -e 's/^FR-002  The importer retries a failed row at most 5 times over 24 hours\.$/FR-002  A row withdrawn by the operator is retried at most 5 times over 24 hours./' \
+sed -e 's/^FR-002  The importer allows each row at most 5 attempts over 24 hours\.$/FR-002  A row withdrawn by the operator has no more than 5 attempts over 24 hours./' \
     -e '/← Settled Q2$/d' "$WORK/spec.md" > "$WORK/withdrawn-word.md"
 expect "the word withdrawn in a sentence exempts nothing" 1 "FR-002 (line [0-9]*) has no source tag" -- \
   bash "$SPEC_CHECK" "$WORK/withdrawn-word.md" --tree "$WORK/tree.md"
@@ -478,12 +478,12 @@ expect "duplicate identifier is caught" 1 "defined 2x" -- \
 # --- amendment: identifier stability -------------------------------------
 expect "an unchanged spec is stable against itself" 0 "identifiers stable against the previous spec" -- \
   bash "$SPEC_CHECK" "$WORK/spec.md" --tree "$WORK/tree.md" --prev "$WORK/spec.md"
-smut reworded-late.md 's/at most 5 times over 24 hours/at most 500 times over 24 days/'
+smut reworded-late.md 's/at most 5 attempts over 24 hours/at most 500 attempts over 24 days/'
 expect "a change late in a statement is still a reword" 1 "text changed under existing identifiers: FR-002" -- \
   bash "$SPEC_CHECK" "$WORK/reworded-late.md" --tree "$WORK/tree.md" --prev "$WORK/spec.md"
 sed -e 's/^FR-001  The importer resumes from the last checkpoint on restart\.$/FR-001  SWAP/' \
-    -e 's/^FR-002  The importer retries a failed row at most 5 times over 24 hours\.$/FR-002  The importer resumes from the last checkpoint on restart./' \
-    -e 's/^FR-001  SWAP$/FR-001  The importer retries a failed row at most 5 times over 24 hours./' \
+    -e 's/^FR-002  The importer allows each row at most 5 attempts over 24 hours\.$/FR-002  The importer resumes from the last checkpoint on restart./' \
+    -e 's/^FR-001  SWAP$/FR-001  The importer allows each row at most 5 attempts over 24 hours./' \
     "$WORK/spec.md" > "$WORK/renumbered.md"
 expect "a renumber fails even when rewording is allowed" 1 "identifiers were renumbered" -- \
   bash "$SPEC_CHECK" "$WORK/renumbered.md" --tree "$WORK/tree.md" --prev "$WORK/spec.md" --allow-reword
@@ -679,8 +679,7 @@ expect "generators refuse without the record" 2 "--tree is required" -- \
 # An answer cited in second position is still cited. Reading only the first
 # listed it under "answered but not traced" — a section the operator is told to
 # read before reporting, so a false entry there costs attention.
-sed -e 's/^FR-002  The importer retries.*$/FR-002  The importer retries a failed row at most 5 times over 24 hours./' \
-    -e 's|← Settled Q2$|← Grounding fact 1, Settled Q2 (r1)|' \
+sed 's|← Settled Q2$|← Grounding fact 1, Settled Q2 (r1)|' \
     "$WORK/spec.md" > "$WORK/spec-second.md"
 expect "a second-position source is traced" 0 "Q2 Attempt ceiling" -- \
   bash "$HERE/make-traceability.sh" "$WORK/spec-second.md" --tree "$WORK/tree.md" --out -
@@ -734,6 +733,11 @@ expect "packet carries the coverage table with Clear* intact" 0 "Clear\* (1 defe
 # critic cannot open the record, so the cited text has to travel with the tag.
 expect "packet carries the text of a cited decision" 0 "Settled Q2 Attempt ceiling\*\* → at most 5 attempts" -- \
   bash "$PACKET" "$WORK/spec.md" --tree "$WORK/tree.md"
+mut letter.md 's|Q2 Attempt ceiling\*\* → at most 5 attempts per row over 24 hours\.|Q2 Attempt ceiling (B — at most 5 attempts per row over 24 hours)** → B|'
+expect "a lettered reply retains its selected wording in the decision" 0 "TREE OK" -- \
+  bash "$TREE_CHECK" "$WORK/letter.md" --repo-root "$WORK"
+expect "the critic receives both the selection and the verbatim reply" 0 "Settled Q2 Attempt ceiling (B — at most 5 attempts per row over 24 hours)\*\* → B" -- \
+  bash "$PACKET" "$WORK/spec.md" --tree "$WORK/letter.md"
 expect "packet carries the text of a cited grounding fact" 0 "Grounding fact 1\*\* — Ingest state is a JSON checkpoint" -- \
   bash "$PACKET" "$WORK/spec.md" --tree "$WORK/tree.md"
 expect "packet carries what the record holds and no statement cites" 0 "Grounding fact 2\*\* — Nearest analogous feature" -- \
@@ -769,11 +773,11 @@ expect "packet carries a glossary term with its definition" 0 "\*\*Batch\*\* —
 expect "packet says when a listed term has no glossary entry" 0 "\*\*Checkpoint\*\* — _the record lists this term" -- \
   bash "$PACKET" "$WORK/spec.md" --tree "$WORK/tree.md"
 # A requirement that runs over indented lines reaches the critic whole.
-smut multiline.md 's/^FR-002  The importer retries a failed row at most 5 times over 24 hours\.$/FR-002  The importer retries a failed row:\
-          at most 5 times, spread over 24 hours./'
+smut multiline.md 's/^FR-002  The importer allows each row at most 5 attempts over 24 hours\.$/FR-002  The importer allows each row\
+          at most 5 attempts over 24 hours./'
 expect "a requirement written over several lines is one statement" 0 "SPEC OK" -- \
   bash "$SPEC_CHECK" "$WORK/multiline.md" --tree "$WORK/tree.md"
-expect "and the packet carries all of it" 0 "retries a failed row: at most 5 times, spread over 24 hours" -- \
+expect "and the packet carries all of it" 0 "allows each row at most 5 attempts over 24 hours" -- \
   bash "$PACKET" "$WORK/multiline.md" --tree "$WORK/tree.md"
 # Where the ADR's decision is read from must not depend on the caller's cwd.
 expect "packet finds the ADR from any working directory" 0 "Decision: Retry state lives" -- \
@@ -800,7 +804,7 @@ echo
 echo "── spec-diff.sh ──────────────────────────────────────────────"
 
 DIFF="$HERE/spec-diff.sh"
-sed -e 's/at most 5 times over 24 hours/at most 10 times over 48 hours/' \
+sed -e 's/at most 5 attempts over 24 hours/at most 10 attempts over 48 hours/' \
     -e 's/^FR-001  The importer resumes from the last checkpoint on restart\./FR-001  The importer resumes from the last checkpoint on restart. (withdrawn)/' \
     "$WORK/spec.md" > "$WORK/spec-amended.md"
 
@@ -831,20 +835,27 @@ expect "missing file is not a pass" 2 "no such file" -- \
 echo
 echo "── check-critique.sh ─────────────────────────────────────────"
 
+# The critic needs both the changed limit and the original decision.
+smut wrong-limit.md 's/at most 5 attempts over 24 hours/at most 8 attempts over 24 hours/'
+expect "build a packet for an unsupported attempt limit" 0 "wrote" -- \
+  bash "$PACKET" "$WORK/wrong-limit.md" --tree "$WORK/tree.md" --out "$WORK/.work/wrong-limit.md"
+expect "the packet preserves the cited limit for comparison" 0 "at most 5 attempts per row over 24 hours" -- \
+  grep 'Settled Q2 Attempt ceiling' "$WORK/.work/wrong-limit.md"
+
 cat > "$WORK/c1.txt" <<'EOF'
 VERDICT: fix-first
 CONFIDENCE: high — every check ran against text in the packet
 BLIND SPOT: cannot confirm the file format without reading source
 
 BLOCKING
-- B1 [completeness] SC-001 — no number that would prove it
+- B1 [consistency] SC-001 — the response time lacks a source
   QUOTE: "resumes within 2 seconds"
   WHY: no settled answer gives that budget
   FIX: cite the settled answer, or mark it [NEEDS CLARIFICATION]
-- B2 [consistency] FR-002 — contradicts the chosen strategy
-  QUOTE: "at most 5 times over 24 hours"
-  WHY: strategy B sweeps on a timer
-  FIX: state the interaction with the sweep interval
+- B2 [consistency] FR-002 — exceeds the agreed attempt limit
+  QUOTE: "at most 8 attempts over 24 hours"
+  WHY: Settled Q2 allows at most 5 attempts over 24 hours
+  FIX: restore the limit of 5 attempts
 EOF
 cat > "$WORK/c2.txt" <<'EOF'
 VERDICT: fix-first
@@ -853,7 +864,7 @@ BLIND SPOT: same as pass 1
 
 RECONCILIATION
 - B1 fixed
-- B2 not fixed — the sweep interval is still unstated
+- B2 not fixed — the limit is still 8 attempts
 EOF
 
 expect "a well-formed first pass validates" 0 "CRITIQUE OK" -- \
@@ -887,8 +898,8 @@ CONFIDENCE: high — every check ran against text in the packet
 BLIND SPOT: none
 
 CHECKED AND SOUND
-- FR-002 "at most 5 times over 24 hours" says what Settled Q2 says, "at most 5 attempts spread over 24h"
-- SC-001 names its number, 2 seconds
+- FR-002 "at most 5 attempts over 24 hours" says what Settled Q2 says, "at most 5 attempts per row over 24 hours"
+- "An external retry queue" is out of scope because Strategy rejected C.
 EOF
 expect "a clean pass that names what it checked validates" 0 "anti-rubber-stamp satisfied" -- \
   bash "$HERE/check-critique.sh" "$WORK/c-sound.txt" --single --packet "$WORK/.work/critic-packet.md"
@@ -897,15 +908,30 @@ expect "a clean pass that names what it checked validates" 0 "anti-rubber-stamp 
 # A finding about words that are not in the draft sends the orchestrator to
 # edit a spec that was right.
 expect "quotes found in the packet pass" 0 "quote(s) compared against the packet" -- \
+  bash "$HERE/check-critique.sh" "$WORK/c1.txt" --single --packet "$WORK/.work/wrong-limit.md"
+expect "a quote from the changed limit fails against the original packet" 1 "B2 quotes text the packet does not contain" -- \
   bash "$HERE/check-critique.sh" "$WORK/c1.txt" --single --packet "$WORK/.work/critic-packet.md"
-sed 's/QUOTE: "at most 5 times over 24 hours"/QUOTE: "retries are attempted without any upper bound"/' \
+sed 's/QUOTE: "at most 8 attempts over 24 hours"/QUOTE: "8 attempts"/' \
+  "$WORK/c1.txt" > "$WORK/c-short.txt"
+expect "a short numeric excerpt is checked against the changed draft" 0 "CRITIQUE OK" -- \
+  bash "$HERE/check-critique.sh" "$WORK/c-short.txt" --single --packet "$WORK/.work/wrong-limit.md"
+printf 'resumes within 2 seconds\n18 attempts\nKeep `--json`.\n' > "$WORK/excerpts.md"
+expect "a short limit cannot match the end of another number" 1 "B2 quotes text the packet does not contain" -- \
+  bash "$HERE/check-critique.sh" "$WORK/c-short.txt" --single --packet "$WORK/excerpts.md"
+sed 's/QUOTE: "8 attempts"/QUOTE: "--json"/' "$WORK/c-short.txt" > "$WORK/c-flag.txt"
+expect "an exact flag is valid evidence" 0 "CRITIQUE OK" -- \
+  bash "$HERE/check-critique.sh" "$WORK/c-flag.txt" --single --packet "$WORK/excerpts.md"
+sed 's/QUOTE: "--json"/QUOTE: "--JSON"/' "$WORK/c-flag.txt" > "$WORK/c-case.txt"
+expect "a changed flag is not an exact quote" 1 "B2 quotes text the packet does not contain" -- \
+  bash "$HERE/check-critique.sh" "$WORK/c-case.txt" --single --packet "$WORK/excerpts.md"
+sed 's/QUOTE: "at most 8 attempts over 24 hours"/QUOTE: "retries are attempted without any upper bound"/' \
   "$WORK/c1.txt" > "$WORK/c1-invented.txt"
 expect "a quote the packet does not contain is caught" 1 "B2 quotes text the packet does not contain" -- \
-  bash "$HERE/check-critique.sh" "$WORK/c1-invented.txt" --single --packet "$WORK/.work/critic-packet.md"
-sed 's/QUOTE: "at most 5 times over 24 hours"/QUOTE: "The importer retries … at most 5 times over 24 hours"/' \
+  bash "$HERE/check-critique.sh" "$WORK/c1-invented.txt" --single --packet "$WORK/.work/wrong-limit.md"
+sed 's/QUOTE: "at most 8 attempts over 24 hours"/QUOTE: "The importer allows … at most 8 attempts over 24 hours"/' \
   "$WORK/c1.txt" > "$WORK/c1-elided.txt"
 expect "an elided quote is compared piece by piece" 0 "CRITIQUE OK" -- \
-  bash "$HERE/check-critique.sh" "$WORK/c1-elided.txt" --single --packet "$WORK/.work/critic-packet.md"
+  bash "$HERE/check-critique.sh" "$WORK/c1-elided.txt" --single --packet "$WORK/.work/wrong-limit.md"
 expect "a packet that cannot be read is not a pass" 2 "packet not found" -- \
   bash "$HERE/check-critique.sh" "$WORK/c1.txt" --single --packet "$WORK/nope.md"
 sed 's/^  QUOTE: "resumes within 2 seconds"$/  QUOTE:/' "$WORK/c1.txt" > "$WORK/c1-emptyquote.txt"
@@ -944,10 +970,10 @@ RECONCILIATION
 - B1 fixed
 
 BLOCKING
-- B2 [consistency] FR-002 — still contradicts the chosen strategy
-  QUOTE: "at most 5 times over 24 hours"
-  WHY: strategy B sweeps on a timer
-  FIX: state the interaction with the sweep interval
+- B2 [consistency] FR-002 — still exceeds the agreed attempt limit
+  QUOTE: "at most 8 attempts over 24 hours"
+  WHY: Settled Q2 allows at most 5 attempts over 24 hours
+  FIX: restore the limit of 5 attempts
 EOF
 expect "a finding listed as blocking again ships unresolved" 0 "1 finding(s) ship unresolved: B2" -- \
   bash "$HERE/check-critique.sh" "$WORK/c1.txt" "$WORK/c2-relisted.txt"
@@ -955,7 +981,7 @@ sed 's/^VERDICT: fix-first$/VERDICT: ship/' "$WORK/c2.txt" > "$WORK/c2-ship.txt"
 expect "a second pass that ships with a finding open is caught" 1 "VERDICT is ship with 1 finding(s) still open" -- \
   bash "$HERE/check-critique.sh" "$WORK/c1.txt" "$WORK/c2-ship.txt"
 # The second pass runs in fresh context, so the packet tells it what the first found.
-expect "the second packet carries the first pass's blocking findings" 0 "contradicts the chosen strategy" -- \
+expect "the second packet carries the first pass's blocking findings" 0 "exceeds the agreed attempt limit" -- \
   bash "$PACKET" "$WORK/spec.md" --tree "$WORK/tree.md" --pass1 "$WORK/c1.txt"
 expect "and asks for a disposition per finding" 0 "RECONCILIATION" -- \
   bash "$PACKET" "$WORK/spec.md" --tree "$WORK/tree.md" --pass1 "$WORK/c1.txt"
@@ -1097,7 +1123,7 @@ Touches: cmd/ingest/state.go
 
 ## Goal
 
-A row stops being retried once it has been attempted 5 times.
+The importer limits each row to 5 attempts over 24 hours.
 
 ## Why now
 
@@ -1109,7 +1135,7 @@ First task of M2, and the reject file in T04 has nothing to write without it.
 
 ## Done when
 
-- FR-002  Given 5 attempts have been made, when a 6th is due, then the row is rejected.
+- FR-002  Given 5 attempts for a row in 24 hours, when a 6th is due in that period, then the importer skips that attempt.
 
 ## Notes
 
@@ -1186,13 +1212,13 @@ expect "Touches path that does not exist is caught" 1 "does not exist" -- pcheck
 pmut badstatus 's/^Status: Planned$/Status: Nearly/' tasks/T01.md
 expect "illegal task status is caught" 1 "is not one of" -- pcheck badstatus
 
-pmut adjective 's/^- \[ \] Write it whenever a retry is scheduled$/- [ ] Write it quickly whenever a retry is scheduled/' tasks/T01.md
+pmut adjective 's/^- \[ \] When you schedule a retry, save the attempt count in the checkpoint\.$/- [ ] When you schedule a retry, quickly save the attempt count in the checkpoint./' tasks/T01.md
 expect "unquantified adjective in an action item is caught" 1 "unquantified adjective" -- pcheck adjective
 
 pmut blockedbare 's/^Status: Planned$/Status: Blocked/' tasks/T03.md
 expect "Blocked task with no Blocked by is caught" 1 "Blocked by" -- pcheck blockedbare
 
-pmut nocost 's/ — \*\*Reversing:\*\* a migration of every checkpoint written since M1\./\./' plan.md
+pmut nocost 's/ — \*\*Reversing:\*\* migrate every checkpoint written since M1\./\./' plan.md
 expect "plan assumption with no reversal cost is caught" 1 "reversal cost" -- pcheck nocost
 
 pmut untagged 's/^Covers: FR-003$/Covers: —/' tasks/T01.md
@@ -1286,8 +1312,9 @@ expect "packet carries the priorities the milestones rest on" 0 "P1 · Resume an
 expect "packet carries each task with what it covers" 0 "Covers: FR-003" -- ppacket
 expect "packet preserves each seam's description" 0 "state.go:31 — the checkpoint struct" -- ppacket
 expect "packet carries the observed consumer location" 0 "cmd/ingest/replay.go:18" -- ppacket
-expect "packet carries the compatibility exercise" 0 "original row still loads" -- ppacket
-expect "packet carries task-specific verification" 0 "after restart and expect 2 both times" -- ppacket
+expect "packet carries the compatibility input" 0 "older checkpoint that lacks the count" -- ppacket
+expect "packet carries the compatibility result" 0 "Expect the original row to load" -- ppacket
+expect "packet carries task-specific verification" 0 "Expect 2 both before and after restart" -- ppacket
 expect "packet discloses an absent task exercise" 0 "no task exercise supplied" -- ppacket
 expect "packet carries the quoted done-conditions" 0 "Given a retry is scheduled" -- ppacket
 expect "packet carries the plan assumptions with their cost" 0 "Reversing" -- ppacket
@@ -1295,13 +1322,11 @@ expect "packet carries the principles verbatim" 0 "smallest reasonable change" -
 expect "packet carries the chosen strategy the ordering assumes" 0 "sweep the checkpoint" -- ppacket
 expect "packet inlines the rubric" 0 "anti-rubber-stamp" -- ppacket
 
-# An empty section must say it is empty, and this one must say *why* an empty
-# one is suspicious: the spec names no type or library by design, so a plan with
-# no assumptions has invisible ones rather than none.
+# The critic must inspect the actions before deciding that a choice is missing.
 rm -rf "$WORK/p-noasm"; cp -R "$WORK/plan" "$WORK/p-noasm"
-sed -i.bak 's|^- The attempt counter is a field.*$|- _none_|; /^  sidecar file\. \*\*Reversing:\*\*/d' \
+sed -i.bak 's|^- Store the attempt count in the existing checkpoint structure.*$|- _none_|' \
   "$WORK/p-noasm/plan.md" && rm -f "$WORK/p-noasm/plan.md.bak"
-expect "an empty assumptions section says why that is suspicious" 0 "invisible rather than absent" -- \
+expect "an empty assumptions section prompts a check of choices absent from the spec" 0 "Check the action items for choices the spec did not settle" -- \
   ppacket "$WORK/p-noasm"
 
 # Three parallel lenses all numbering findings B1 cannot be reconciled per id.

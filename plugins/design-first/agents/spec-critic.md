@@ -46,9 +46,8 @@ fabricated fact gets caught. Anything wider makes you a reviewer of the
 codebase, which is somebody else's job.
 
 When a finding is about a line of code you opened, its `QUOTE` is still the
-grounding fact as the packet prints it, and what the code says goes in `WHY`. A
-script compares every quote with the packet and discards a finding whose quote
-is not there.
+grounding fact as the packet prints it, and what the code says goes in `WHY`.
+The checker flags excerpts it cannot find in the packet.
 
 Claude Code bounds this role to six turns; reserve the last for your reply.
 In Codex keep the same narrow read budget and always return the required report.

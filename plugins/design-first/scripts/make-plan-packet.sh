@@ -187,9 +187,8 @@ part("Implementation constraints the spec fixes — given, not the plan's to dec
 
 part("Plan assumptions — decisions the spec did not settle",
      "\n".join(f"- {text}" for text, _cost in plan.assumptions()),
-     "the plan declares no assumptions. The spec names no type, library or "
-     "function by design, so an empty section on a non-trivial feature means "
-     "the assumptions are invisible rather than absent — check the action items")
+     "No assumptions declared. Check the action items for choices the spec "
+     "did not settle. If there are any, require each choice and its reversal cost.")
 
 part("Question links in the plan", plan.section('Open questions carried from the spec'),
      "no copied questions or scope links")

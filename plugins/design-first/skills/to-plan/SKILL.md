@@ -44,14 +44,15 @@ No implementation or estimates.
 
 | ID | Rule |
 |---|---|
-| **R11** | State no number you cannot count. Token spend, context percentage and elapsed cost cannot be observed from inside a run, so reporting one is invention. |
+| **R11** | Use only sourced numbers and verified counts. Do not estimate token use, context percentage or elapsed cost. |
 | **R12** | The critic never blocks the deliverable. Two passes at most, then write, with the unresolved findings attached to the critique file. |
-| **R13** | Enforce the rules the project stated, never your own taste. A rule nobody wrote down is not a finding. |
+| **R13** | Apply the project’s stated rules. A style preference alone is not a defect. |
 | **R17** | Write only inside the spec root (`docs/specs/` unless the project keeps one elsewhere), plus the ADR directory. Every other file in the repository is read-only to you. |
 | **R18** | Cover every requirement and success criterion in the spec with at least one task, or list it under `## Not planned` with the reason it was left out. A plan that silently drops a requirement reads exactly like one that covers it. |
 | **R19** | Tag every task with the requirements it covers. Work no requirement asked for is legal, and goes under `## Enabling work` with what it unblocks; it is never left untagged. |
 | **R20** | Do not plan around an unresolved `[NEEDS CLARIFICATION]` as though it were settled. Carry every marker into the plan and mark the tasks it blocks, or a deferral becomes an assumption nobody noticed making. |
-| **R21** | Do not present an implementation decision the spec did not settle as settled. It goes in `## Plan assumptions` with what reversing it would cost: the spec is behaviour-only, so every technology choice in the plan is new. |
+| **R21** | Follow the spec’s implementation constraints. Record additional design choices under `## Plan assumptions` with the cost of reversing each choice. |
+| **R22** | Lead with the outcome. Cut repetition. Use one term per concept. Put conditions first. In English, aim for 20 words per instruction and 25 per description. Meaning, uncertainty, exact quotes and required formats take priority. |
 
 ## Design authority and technical evidence
 
@@ -160,12 +161,12 @@ and what it unblocks. Assign prerequisites before dependents. Leave a sibling
 independent unless it actually needs another result. Call out shared files
 and state that would make concurrent edits unsafe.
 
-Each task owns its IDs, dependencies, milestone, status, locations and
-actions. In `## Verification` name the affected contract and give a reproducible
-exercise with inputs and expected observations. Under `## Done when`, copy at
-least one complete scenario per FR and the criterion for every SC claimed.
-No parallel editable checklist. A reader starting with the files alone should
-be able to find a first change, its contract and how to demonstrate success.
+Keep IDs, dependencies, milestone, status, locations and actions in each
+task. Use one checkbox per verifiable edit. Name the object of the edit.
+In `## Verification`, identify the contract and inputs. Give ordered steps
+and separate the expected result from the instructions. Under `## Done when`,
+copy at least one complete scenario per FR and every claimed SC verbatim.
+Keep a single editable checklist.
 
 For an **existing plan**, compare the prior statements and scenarios with
 the saved spec before editing any task, including after an approved amendment.
@@ -241,11 +242,14 @@ it:
 bash "<plugin-root>/scripts/check-critique.sh" "<plan-dir>/plan-critique.md" --single --packet "<plan-dir>/.work/plan-critic-packet.md"
 ```
 
-The script checks the reply's shape, that a clean verdict names what it checked,
-and that every quote is text the packet contains. When it fails, dispatch the
-critic once more with the same packet path and what the script printed, and save
-that reply over the first. If it fails again, carry on: a finding whose quote is
-not in the packet is not acted on, and the report says so.
+The script checks the reply format, the checks behind a clean verdict and
+each finding's `QUOTE` against the packet. It normalizes whitespace and
+checks elided fragments separately. Verify each claim against its cited passage
+before changing the plan.
+
+On failure, dispatch the critic once more with the same packet path and the
+errors. Save that reply over the first. If it fails again, continue without
+acting on unsupported findings. Report which findings you left open.
 
 Use at most two independent passes total, including any retry. Reconcile
 findings against today's files. Correct grounded issues within the plan's
@@ -295,24 +299,26 @@ the gap. A matching packet alone does not establish a critic verdict.
 Never describe failed validation as a checked plan or announce readiness
 from a partial check.
 
-Report once, in this same planning request.
+Report once in this request. Group IDs instead of repeating task descriptions.
 
-- Identify the saved spec path and SHA-256, plan and task paths, milestone
-  boundaries, what each delivers and prerequisite order. Count actual tasks.
-- Start with the graph's ready IDs, then apply the review holds from Phase 10.
-  Report the resulting execution-ready count and IDs, saying **zero ready
-  tasks** when none qualify. Name the review finding IDs and affected tasks
-  alongside question blockers, ordinary waits and revalidation. Give the
-  required checks or decisions and identify any retained historical results.
-- List omitted IDs with reasons, assumptions with reversal costs, any
-  provisional scope and missing contract evidence. Flag when over a third of
-  requirements are blocked or assumptions outnumber tasks.
-- Name checks run, outcomes and failures. Give actual independent passes,
-  verdict, confidence, unresolved findings, missing evidence and review
-  paths for both the spec and plan. Do not count replies from other runs.
-- Stop here. Hand execution to the regular coding agent. No application edits,
-  task execution, new completion records, release action or follow-up command
-  to generate tasks.
+- Apply Phase 10 holds to the graph's ready IDs. Lead with the ready count,
+  total tasks and ready IDs. Say **zero ready tasks** when none qualify.
+  If all requirements are blocked, lead with the markers to resolve.
+- List each question, blocking finding ID, prerequisite wait and revalidation
+  once with all affected tasks. Name the decision or check needed.
+  Distinguish retained results from current evidence.
+- Give the saved spec path and SHA-256, plan and task paths, milestone
+  boundaries, outcomes and prerequisite order.
+- List omissions by ID and reason, assumptions and reversal costs, provisional
+  scope and missing contract evidence. Flag if over a third of requirements
+  are blocked or assumptions outnumber tasks.
+- Name checks and outcomes, including failures. For each review (spec and
+  plan), give this run's independent pass count, verdict, confidence, paths,
+  remaining findings and evidence gaps. Identify any missing review.
+
+Hand execution to the coding agent. Stop before application edits, task
+execution, completion records or release actions. No further command is
+needed to generate tasks.
 
 ## Degradation
 
@@ -320,8 +326,7 @@ Consult the applicable row of `<plugin-root>/skills/specify/references/degradati
 for an unusable critic reply, unresolved criticism after two passes or an
 existing directory from another tool. Leave spec or record repairs to `specify`.
 
-- If every requirement is blocked, still write the plan. Mark each task
-  `Blocked` and lead the report with the open markers to resolve.
+- If every requirement is blocked, still write the plan. Mark each task `Blocked`.
 - If the full gate still fails after three rounds, save the work and record
   each remaining finding verbatim in `plan-critique.md` under a heading that
   identifies the failed check. Never bypass it.

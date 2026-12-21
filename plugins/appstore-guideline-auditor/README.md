@@ -36,15 +36,10 @@ model explicitly.
 The host can evaluate a small project directly or divide the work by category.
 Both routes validate a separate result for each of the five categories.
 
-Requires Bash, Python 3 and standard Unix tools (macOS, Linux or WSL). Live
-citation checking needs web access; offline audits label citations unverified.
+Requires Bash, Python 3 and standard Unix tools (macOS, Linux or WSL).
 
-
-Audits a native iOS Xcode project for App Store rejection risks. Read-only: it
-modifies nothing that was already in the project, and creates exactly one file —
-its report. That is checked, not only promised: the audit records the project's
-file list when it starts and, before it finishes, lists every file created,
-changed or deleted since, other than the report.
+The auditor writes one report. It can replace an existing audit report.
+The final check lists other files created, changed or deleted during the audit.
 
 ```
 /appstore-guideline-auditor:appstore-audit ~/Projects/MyApp
@@ -61,17 +56,16 @@ it is if true. Verifiability says how firmly the code supports saying it is true
 | `PROBABLE` | The pattern matched but the surrounding context could not be confirmed — and the finding says *which* context |
 | `MANUAL` | Undecidable from code. Goes to the App Store Connect checklist, never into the findings list |
 
-Nothing is dropped for being uncertain; uncertainty is labelled. That is what
-lets the auditor cast a wide net without the usual cost — a report where a guess
-and a fact look identical.
+If missing evidence prevents a decision, the report lists the rule under
+**Rules withheld** and explains what to check.
 
 **Citations are checked against retrieved text.** Apple can reuse or retire
 guideline numbers. Online audits check Apple's current page directly for cited
 numbers and clauses marked *intentionally omitted*.
 This does not establish that a clause's meaning still matches the rule.
-Non-numbered policy requirements are tracked separately. Policy pages are
-fetched, but no check compares rules with them: a regional or dated requirement
-has its policy source marked retrieved, not verified.
+Regional and dated rules include a separate policy citation. The report
+marks it `retrieved` only if the auditor read an applicable page.
+Otherwise it stays `unverified`.
 
 **Every target, separately.** ITMS-91053 is evaluated per target by an automated
 scanner. A widget extension is a separate product from Apple's side, and an
@@ -102,11 +96,10 @@ you would rather it stayed out of your diffs.
 
 ## Network
 
-Each audit reaches the network to resolve Apple's current guidelines and policy
-pages. It still completes without one — findings then record their citations as
-`unverified` for that run, per source, and the verdict line says the run was
-degraded. A transient network failure does not make a read-only advisory tool
-unavailable.
+Online audits retrieve Apple's current guidelines and policy pages.
+Offline audits skip network access. The report marks any unchecked source
+`unverified` and flags the citation limit in the verdict. A degraded scan
+indicates a separate limit in project collection.
 
 ## Layout
 
@@ -125,11 +118,12 @@ bash scripts/check-catalogue.sh                              # shape and pattern
 bash scripts/check-catalogue.sh --guideline-text apple.html  # and citations
 ```
 
-For online findings validation, pass the same `--guideline-text apple.html`
-before the category file paths. The validator accepts a `verified` guideline citation
-only when the supplied text passes the completeness checks and contains the rule's active
-clause. Offline runs omit this option and mark citations `unverified`. An unconditional
-manual check can be withheld only when the supplied source establishes citation drift.
+Use `--guideline-text apple.html` only for the complete page retrieved this run.
+Pass the same option and path before the category files during findings validation.
+If the page is unavailable, truncated or summarized, omit the option from both
+commands. Mark guideline citations `unverified`. The coverage checks can detect
+some incomplete pages. Passing them cannot establish that the whole page arrived.
+Only confirmed citation drift can excuse an unconditional manual check.
 
 Without `--guideline-text` it checks what needs no network: every rule
 record is well-formed and closed, every id unique across categories, every
@@ -155,9 +149,10 @@ fetched on the day of the run.
   each finding against both the schema and the catalogue.
 - A PROVEN finding includes a line number for something present in a file.
   A finding about a missing item identifies the file.
-- An empty list means the collector read a source and found no entries.
-  A `null` value means the source was unreadable. The report lists rules
-  that could not run. Check `info_plist_source` to see which source it used.
+- An empty `info_plist_keys` list confirms that the collector found no keys.
+  A `null` value leaves key presence unknown. Check `info_plist_source`.
+  For entitlements, the collector supplies a path. The auditor reads the file
+  to check individual keys.
 - The five category workers write to a scratch directory outside the audited
   project. Only the report goes into the project. The plugin registers no hooks.
 

@@ -257,7 +257,7 @@ else:
                 "Clear means every decision in the category is made and written down")
 
 # ---- 5. settled answers carry rationale, round -------------------------
-SETTLED_SHAPE=("- **Q2 Attempt ceiling** → at most 5 attempts spread over 24h. [P2]\n"
+SETTLED_SHAPE=("- **Q2 Attempt ceiling** → at most 5 attempts per row over 24 hours. [P2]\n"
                "  *Why:* survives a workday outage, bounds file growth. (r1)")
 DEFERRED_SHAPE="- **Q12 Per-source overrides** — low impact, decided post-launch (r1)"
 # An entry the parser cannot read looks settled to a person and does not exist

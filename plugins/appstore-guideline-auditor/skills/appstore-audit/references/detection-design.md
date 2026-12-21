@@ -1,10 +1,7 @@
 # ABOUTME: Detection guidance and non-compliant/compliant pairs for the design rule category (Apple section 4).
 
-Loaded by the `design` subagent. One section per rule, keyed by the rule's
-`guidance` slug.
-
-This category contains the catalogue's most dangerous false positive. Read
-`login-service-equivalent-option-absent` before emitting anything from it.
+Use the rule's `guidance` slug to find the relevant section. Read
+`login-service-equivalent-option-absent` before reporting a login issue.
 
 ## Contents
 
@@ -65,15 +62,12 @@ data, with web content inside one of them.
 
 ## push-entitlement-unused
 
-`aps-environment` present in the entitlements file, `registerForRemoteNotifications`
-absent from source. Grades PROVEN — the entitlement is at a specific line in a
-specific file.
+Check the target's entitlements file for `aps-environment`. Confirm that
+the shipping sources have no `registerForRemoteNotifications` call. Cite
+the entitlement line. Give both alternatives.
 
-**This is the catalogue's canonical two-resolution finding.** Both are valid and
-which is right depends on intent you cannot read:
-
-- remove the entitlement and the Push Notifications capability, or
-- call `registerForRemoteNotifications` and implement the delegate callbacks.
+- If the app does not use push, remove the entitlement and Push Notifications capability.
+- If the app uses push, call `registerForRemoteNotifications` and implement the delegate callbacks.
 
 Print both. Choosing one silently is the defect this rule exists to demonstrate.
 
@@ -119,57 +113,24 @@ Match component boundaries, not substrings. `com.pineapple.notes` contains
 
 ## spam-duplicate-bundle-ids
 
-MANUAL. Whether the developer account ships near-identical apps is a fact about
-the account, not the repository. No scan of one project can see it.
-
-Show this item when the scan found location, team or franchise vocabulary in the
-bundle identifier or display name — that is the shape 4.3(a) targets — and say
-so in `found_because`.
+Always include this MANUAL check. Ask whether the account ships near-identical
+apps. A single repository cannot establish the account's other submissions.
 
 ## age-rating-questionnaire-unanswered
 
-MANUAL, **unconditional**, and **dated**: Apple requires responses to the updated
-age-rating questionnaire, Time Allowances included, from every new app and every
-update submitted from September 2026.
-
-It is unconditional because Apple's requirement is. An earlier version of this
-catalogue showed the item only where social vocabulary appeared, which quietly
-turned a rule about every submission into a rule about social apps — the
-requirement was reported to the apps least likely to be surprised by it and
-withheld from everyone else.
-
-Carries `applies_to.effective`, so it rests on the **policy sources**, not the
-guidelines page — the guidelines page does not mention it. The policy source's
-state is `retrieved` at most, because no check compares this item with the
-policy text; on a run where the policy sources were not retrieved it is
-`unverified`. Either way the report must not present the date as confirmed. It carries no guideline anchor: the requirement is announced through
-Apple's policy channel and App Store Connect, not through a numbered clause.
-
-Omit `found_because`. Nothing found it; it always applies.
+Always include this MANUAL check. Ask about the updated questionnaire,
+including Time Allowances. Omit `found_because`. Keep `guideline: null`.
+Copy the effective date from the rule and give the policy source state.
+Retrieving a page does not verify the date.
 
 ## age-rating-social-descriptor
 
-MANUAL, and conditional on the app actually having user-to-user surfaces. It sits
-alongside the unconditional questionnaire item above and answers a narrower
-question: the Social Media descriptor specifically, which is the answer developers
-most often get wrong.
+Include this separate MANUAL check only for a matching user-to-user feature.
+Check the full symbol in context. Record the match in `found_because`.
 
-**Match symbols, not substrings.** The pattern names user-to-user surfaces —
-`sendMessage`, `followUser`, `postComment`, `userProfile` — and is anchored on
-word boundaries. The previous substring pattern matched `chat|message|follow(ers|ing)|feed|comment`
-anywhere in a Swift file, and on a live audit it hit 16 files of which every
-single one was incidental: `errorMessage`, `statusMessage`, WebRTC signalling
-payloads named `message`, `followDistance`, and a comment about a grid following
-head inertia.
-
-That run ended correctly — the subagent suppressed the item — and that is the
-problem this section exists to fix. The catalogue matched and a judgement
-overrode it, leaving no record and no guarantee the next run decides the same
-way. A carve-out written down is reproducible; a carve-out improvised is not.
-Where a symbol matches and it is plainly transport, geometry or diagnostics
-rather than a social surface, the clause's `note` is what authorises not
-emitting, and `found_because` names the symbol that did match so the developer
-can see whether you read it correctly.
+- Check symbols such as `sendMessage`, `followUser` and `postComment`.
+- Exclude transport, diagnostics and geometry. Examples include WebRTC
+  signalling, `errorMessage` and `followDistance`.
 
 ## streaming-game-catalogue-rules
 

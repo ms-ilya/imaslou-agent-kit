@@ -96,8 +96,9 @@ with `From <path>, "<key>". (r0)` using the exact path and one of these keys.
 
 - `U1` identifies the excerpt under `## User input`.
 - `R1.2` identifies answer 2 under `## Q&A` → `### Round 1`. Copy the
-  `Answered:` text. If the reply is “yes”, put the proposal it confirmed in
-  the decision title and rationale so the scope remains verifiable.
+  `Answered:` text. For “yes”, a letter or a short label, put the proposal
+  it confirms in the decision title and rationale. Use the original question
+  and choices to resolve it. If the mapping is unclear, keep the decision open.
 - For an external decision, cite its original file and exact `##` heading,
   e.g. `From docs/export-policy.md, "Decision". (r0)`. For an authoritative
   unsectioned note use `"Document"`. Verify authorship before relying on it.

@@ -1,7 +1,7 @@
 {
   "name": "root-cause-analysis",
   "description": "Trace failures to their causes, test competing explanations, and report what the evidence establishes or leaves uncertain.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": {
     "name": "Ilya"
   },

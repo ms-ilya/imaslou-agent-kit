@@ -1,6 +1,6 @@
 ---
 name: review-cross-check
-description: Check the extracted Swift change for cross-file duplication, contract breaks and design problems. Standalone stage of review-all.
+description: Use for standalone cross-file checks of captured Swift changes in review-all. Trace duplication, contract breaks and design problems.
 disable-model-invocation: true
 allowed-tools:
   - Read
@@ -21,5 +21,11 @@ Choose work by the change it can establish. Cover these questions where applicab
 | `solid-analyzer` → `solid-analysis.json` | A changed responsibility or dependency may force unrelated consumers to change, introduce coupling, or hide failed work. Identify the affected consumer or behavior. |
 
 Pass the relevant functions, types, signatures, diff and source at the reviewed revision. A routine declaration or name alone does not require three new agents. When a check has a concrete lead, delegate the independent investigations that add coverage, or perform the applicable role directly if delegation is unavailable and disclose that. If an earlier result already establishes the issue, carry it forward once. Keep the existing output filenames and `agent/status/findings` format for investigations performed. Report the reason for an inapplicable check or any missing coverage.
+
+For direct and delegated checks, name the affected caller, contract or
+duplicated behavior and its consequence in `issue`. Cite both sides of the
+relationship in `evidence`.
+If a correction is supported, give it once in `fix`.
+Keep distinct effects identifiable even at the same file and line.
 
 Use an absent output path or reuse the matching role's completed result. If a reserved path is occupied by a symlink, an unrecognized file or ambiguous partial output, preserve it and report that check as incomplete. For standalone use, give the status of each cross-file check and point to `review-report`.

@@ -1,7 +1,7 @@
 {
   "name": "appstore-guideline-auditor",
-  "description": "Read-only App Store guideline audit for native iOS projects. Grades every finding by severity and by how firmly code evidence supports it, checks citations against Apple's current published text, and emits an App Store Connect checklist for what no code scan can decide.",
-  "version": "1.4.1",
+  "description": "Audit native iOS projects for App Store guideline risks. Grade findings by severity and evidence, flag unverified citations and list manual App Store Connect checks. Only the audit report may change in the project.",
+  "version": "1.4.2",
   "author": {
     "name": "Ilya"
   },
@@ -21,8 +21,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Appstore Guideline Auditor",
-    "shortDescription": "Read-only App Store guideline audit for native iOS projects",
-    "longDescription": "Read-only App Store guideline audit for native iOS projects. Grades every finding by severity and by how firmly code evidence supports it, checks citations against Apple's current published text, and emits an App Store Connect checklist for what no code scan can decide.",
+    "shortDescription": "Audit native iOS projects for App Store guideline risks",
+    "longDescription": "Audit native iOS projects for App Store guideline risks. Grade findings by severity and evidence, flag unverified citations and list manual App Store Connect checks. Only the audit report may change in the project.",
     "developerName": "Ilya Maslau",
     "category": "Productivity"
   }

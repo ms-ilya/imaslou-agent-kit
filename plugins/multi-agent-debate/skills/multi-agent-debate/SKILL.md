@@ -34,6 +34,16 @@ Apply the same decision after each exchange. Stop on agreement, an immaterial di
 
 ## Verdict
 
-The parent acts as judge. State the recommendation, decisive evidence, confidence (High, Moderate or Low), and any condition that could change the answer. Where conclusions depend on a missing fact or value judgment, give the recommendation under each relevant condition. Attribute the independent views fairly and keep material dissent visible. Use quotes exactly when quoting. Ground confidence in the evidence: several agents citing the same source have independently assessed it, but it is still one source.
+As judge, lead with the recommended action. If a missing fact or priority
+changes the choice, give the action for each relevant condition.
 
-Summarize in the level of detail requested. Give the [post-debate options](references/post-debate.md) their normal meaning when requested, including adding a perspective or [exporting the actual transcript](references/export-template.md) to `debate-[topic-slug].md`.
+- Give the decisive evidence once. Attribute views fairly. Keep material
+  dissent and explain when it would change the decision.
+- State confidence (High, Moderate or Low) and why. Count a shared source
+  once. Agreement cannot supply a missing measurement.
+- Match the requested depth. Omit a round-by-round recap unless requested.
+  When quoting participants, use their exact words.
+
+For [post-debate requests](references/post-debate.md), follow the relevant
+option. For a [transcript export](references/export-template.md), preserve
+the original replies. Use the requested destination or the template's default.

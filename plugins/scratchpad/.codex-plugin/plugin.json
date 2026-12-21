@@ -1,7 +1,7 @@
 {
   "name": "scratchpad",
-  "description": "Context-preserving debugging journal that persists investigation state across sessions.",
-  "version": "1.2.0",
+  "description": "Track debugging attempts, findings and decisions across sessions. Keep a separate Markdown note for each issue.",
+  "version": "1.2.1",
   "author": {
     "name": "Ilya"
   },
@@ -17,8 +17,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Scratchpad",
-    "shortDescription": "Context-preserving debugging journal",
-    "longDescription": "Context-preserving debugging journal that persists investigation state across sessions.",
+    "shortDescription": "Track debugging attempts, findings and decisions across sessions",
+    "longDescription": "Track debugging attempts, findings and decisions across sessions. Keep a separate Markdown note for each issue.",
     "developerName": "Ilya Maslau",
     "category": "Productivity"
   }

@@ -1,12 +1,6 @@
 # ABOUTME: Detection guidance and non-compliant/compliant pairs for the legal rule category (Apple section 5).
 
-Loaded by the `legal` subagent. One section per rule, keyed by the rule's
-`guidance` slug. Read the section for a rule before emitting a finding from it.
-
-This category carries the highest-frequency automated rejections in the whole
-catalogue. ITMS-91053 is issued by a scanner, per target, before a human sees
-the app — which means these are the findings most worth being right about, and
-the ones where being wrong is cheapest to check.
+Use the rule's `guidance` slug to find the relevant section.
 
 ## Contents
 
@@ -26,38 +20,24 @@ the ones where being wrong is cheapest to check.
 
 ## privacy-manifest-absent
 
-The manifest must exist **and** be in the target's Copy Bundle Resources. A file
-present on disk but not in the build phase does not ship, and the scanner sees
-the built product.
+Use `privacy_manifest_source` for the manifest clause. A `file` rules out
+absence. The collector does not verify Copy Bundle Resources membership.
+For `unattributed`, name the candidate paths from `all_privacy_manifests`
+in the withheld reason.
 
-Decide from `privacy_manifest_source` in the target file. `privacy_manifest`
-being null does not decide it: the collector does not read Copy Bundle
-Resources, so a manifest it could not tie to a target is not a manifest the
-target lacks.
-
-| `privacy_manifest_source` | What to do |
-|---|---|
-| `none-in-project` | The project holds no manifest, so this target has none. Grade PROVEN and report against the target's own `Info.plist` path with `absence: true` — there is no line to point at, and inventing one is worse than omitting it. |
-| `unattributed` | The project holds manifests and none was tied to this target. Withhold the rule for this target; give the source value and the paths in `PROJECT_FILE`'s `all_privacy_manifests` as the reason, so the reader knows which files to check against the target's build phase. |
-| `file` | The target has one. The rule does not match. |
-
-**Do not fire when** the target is a framework, a static library or a test
-target. The collector writes a target file only for shipping targets; if you
-are looking at one of these, you are reading the wrong file.
+Only `none-in-project` establishes absence. This rule also requires a target
+plist. Check `info_plist_source`, including generated plists. If the plist
+is unresolved, withhold the rule. For confirmed absence, cite the actual
+plist or the project file that declares the generated plist. Set
+`absence: true` and omit the line number.
 
 ## privacy-manifest-extension-missing
 
-The same requirement, stated separately because it is the one every source but
-justinperea misses. A widget, share extension or notification service is a
-separate product from Apple's side. The app target's manifest does not cover it.
-
-Confirm the target's `kind` is `app-extension`, then decide from its
-`privacy_manifest_source` exactly as in `privacy-manifest-absent`: PROVEN only
-under `none-in-project`, withheld under `unattributed`. Where the app target's
-source is `file` and the extension's is `unattributed`, say so in the withheld
-reason — an app manifest with none tied to the extension is the usual shape of
-this omission, and it tells the reader to open the extension's Copy Bundle
-Resources first.
+Check `product_type` against the rule's exact value. Several product types
+share `kind: app-extension`. Apply the same manifest states to the matching
+extension. This rule has no plist clause. If only the app has an
+associated manifest, withhold the extension rule and identify the candidate
+files to check in the extension's Copy Bundle Resources.
 
 ## required-reason-api-undeclared
 
@@ -71,33 +51,23 @@ Five categories, each with approved reason codes:
 | `contentModificationDate`, `creationDate` | `NSPrivacyAccessedAPICategoryFileTimestamp` | `C617.1` |
 | `activeInputModes` | `NSPrivacyAccessedAPICategoryActiveKeyboards` | `3EC4.1` |
 
-**There are exactly five.** `NSPrivacyAccessedAPICategoryDeviceID` does not
-exist. One upstream source asserts it for `identifierForVendor` and states
-outright that it is "the correct category"; it is not, `identifierForVendor` is
-not a required-reason API at all, and the rule records both statements so the
-error is visible rather than inherited.
+Exclude `identifierForVendor`. Do not invent a `DeviceID` category.
 
-Grade PROBABLE, not PROVEN, unless you have read the manifest and confirmed the
-category is absent from it. The call site proves the API is used; it does not
-prove the declaration is missing.
+The catalogue caps this rule at PROBABLE. Quote the API call. Check the
+associated manifest for the category. A call alone cannot establish that
+the declaration is missing. State what remains unconfirmed.
 
-**The call may not be in first-party code.** Firebase Performance calls
-`mach_absolute_time` internally, and the app is still responsible. When the
-symbol does not appear in the sources but a dependency on the list is present,
-say that in `unconfirmed`.
+If the manifest covers the call, omit the finding. A dependency name alone
+cannot establish a symbol match. Check the separate SDK rule.
 
 ## usage-description-missing
 
-Correlate two inputs: a protected API in Swift, and the matching key absent from
-that target's `Info.plist`. The target file gives you `info_plist_keys`, so the
-second half needs no file read.
+Confirm a protected operation in Swift. Check the corresponding key in the
+target's `info_plist_keys`. An empty list confirms absence. If the list is
+`null` and the operation matches, withhold the rule.
 
-The first half is not per target. `PROJECT_FILE` lists the project's sources
-once, with no record of which target compiles which file. In a project with
-more than one shipping target, report the call against the target whose
-directory holds the file, grade it PROBABLE, and say in `unconfirmed` that the
-file's target membership was not read. A key missing from a widget's Info.plist
-for a call the app makes is not a finding.
+`PROJECT_FILE` lists sources for the whole project. Apply the category
+auditor's multi-target limit. Do not flag a widget for a call in the app.
 
 Use the API names below to locate candidates. Trace the concrete operation that
 requests permission or accesses protected data and cite its call site. For camera
@@ -149,11 +119,8 @@ string, so the reader can disagree in one glance.
 
 ## att-usage-description-missing
 
-`ATTrackingManager` present, `NSUserTrackingUsageDescription` absent. This is a
-clean two-input correlation and grades PROVEN with the call site as evidence.
-
-Note that the consequence is not only rejection: without the string the prompt
-never shows, so the app silently loses the IDFA it was asking for.
+Trace the `ATTrackingManager` call. Check `NSUserTrackingUsageDescription`
+using the same key and target checks as `usage-description-missing`.
 
 ## att-prompt-at-launch
 
@@ -209,27 +176,19 @@ version's manifest contents. Say in `unconfirmed` that the SDK version's own
 
 ## privacy-policy-url-absent
 
-MANUAL. The URL lives in App Store Connect and its reachability depends on a
-live server. A URL string in source proves neither.
-
-Show this item when the scan found account creation, network calls or any data
-collection — which is nearly always, and that is correct: every app needs one.
+Always include this MANUAL check. A URL in source cannot establish the URL
+in App Store Connect or its reachability.
 
 ## privacy-nutrition-labels-match-build
 
-MANUAL. The scan can see which SDKs are linked; it cannot see what was declared.
-Name the SDKs it found, so the developer has a list to check the labels against
-rather than a reminder to think about it.
+Always include this MANUAL check. Name any SDKs found. Ask the developer
+to check the declarations in App Store Connect.
 
 ## export-compliance-undeclared
 
-`ITSAppUsesNonExemptEncryption` absent from `Info.plist`. Grades PROVEN with
-`absence: true` against the plist.
-
-This rule carries **no Apple guideline anchor**, and that is deliberate — export
-compliance is a US export-law requirement surfaced by App Store Connect, not a
-clause in the App Review Guidelines. Report it with no guideline number rather
-than attaching a plausible-looking one.
+Confirm a target plist and check its keys for `ITSAppUsesNonExemptEncryption`.
+If the keys are unknown, withhold the rule. For confirmed absence, cite the
+plist or the project file that generates it. Keep `guideline: null`.
 
 ## app-transport-security-disabled
 

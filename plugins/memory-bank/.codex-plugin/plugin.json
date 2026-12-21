@@ -1,7 +1,7 @@
 {
   "name": "memory-bank",
-  "description": "Living documentation system that captures current project state, organized by feature. Anti-hallucination verified.",
-  "version": "1.2.0",
+  "description": "Document project and feature behavior from source code. Keep maintainer plans and decisions separate from implemented behavior.",
+  "version": "1.2.1",
   "author": {
     "name": "Ilya"
   },
@@ -18,8 +18,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Memory Bank",
-    "shortDescription": "Living project documentation with anti-hallucination verification",
-    "longDescription": "Living documentation system that captures current project state, organized by feature. Anti-hallucination verified.",
+    "shortDescription": "Document project and feature behavior from source code",
+    "longDescription": "Document project and feature behavior from source code. Keep maintainer plans and decisions separate from implemented behavior.",
     "developerName": "Ilya Maslau",
     "category": "Productivity"
   }

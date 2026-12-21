@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# ABOUTME: Validates a critic's reply — its shape, that every quote is text the critic was shown, and that
-# ABOUTME: a second pass accounts for every finding the first raised, so none vanishes and ships as resolved.
+# ABOUTME: Validates critic replies, quoted evidence and second-pass dispositions.
 set -uo pipefail
 
 usage() {
@@ -18,10 +17,9 @@ usage: check-critique.sh <pass1> --single [--packet <packet>]
 
   --single         Validate one pass only. Use after the first critic call,
                    before deciding to re-run.
-  --packet <path>  The packet the critic was given. Every QUOTE has to be text
-                   it contains: a finding about words that are not there is a
-                   finding about nothing. With two passes, the second pass is
-                   the one checked, against the packet it was given.
+  --packet <path>  Check each finding's QUOTE against its packet. Match case
+                   and punctuation, allowing whitespace changes and ellipses.
+                   With two passes, check the second against its own packet.
 
 Exit 0 clean · 1 findings · 2 could not run.
 USAGE
@@ -116,17 +114,24 @@ def segment(text, fid):
     return m.group(1) if m else ''
 
 
-def squash(t):
-    """Letters and digits only. A quote survives re-wrapping, escaped quote
-    marks and markdown decoration; invented words do not."""
-    return re.sub(r'[^0-9a-z]+', '', t.casefold())
+def normalized(text):
+    """Allow line wrapping and escaped quotation marks. Keep units, signs and case."""
+    return ' '.join(text.replace(r'\"', '"').split())
 
 
-def unsupported(quote, hay):
-    """Fragments of `quote` that `hay` does not contain. An ellipsis splits a
-    quote, and a fragment too short to identify anything is not judged."""
-    frags = [squash(f) for f in re.split(r'…|\.\.\.', quote)]
-    return [f for f in frags if len(f) >= 12 and f not in hay]
+def quote_in_packet(quote, source):
+    text = normalized(quote)
+    if len(text) >= 2 and (text[0], text[-1]) in (('"', '"'), ('“', '”')):
+        text = text[1:-1]
+    parts = [part.strip() for part in re.split(r'…|\.\.\.', text) if part.strip()]
+    # A short excerpt may be the entire disputed flag or limit. Do not
+    # accept "8 attempts" by matching the end of "18 attempts".
+    for part in parts:
+        start = r'(?<!\w)' if part[0].isalnum() else ''
+        end = r'(?!\w)' if part[-1].isalnum() else ''
+        if not re.search(start + re.escape(part) + end, source):
+            return False
+    return bool(parts)
 
 
 def parse(text, label):
@@ -174,15 +179,15 @@ def parse(text, label):
 
 
 def check_quotes(text, label, blocking, advisory):
-    """Every quote is text the critic was shown."""
+    """Check each finding's evidence against the supplied review packet."""
     if packet is None:
         return
-    hay = squash(packet)
+    source = normalized(packet)
     n = 0
     for fid in blocking + advisory:
         for q in re.findall(r'QUOTE:[ \t]*(.+)$', segment(text, fid), re.M):
             n += 1
-            if unsupported(q, hay):
+            if not quote_in_packet(q, source):
                 bad(f"{label}: {fid} quotes text the packet does not contain: {q.strip()[:70]} — "
                     f"do not edit the spec for a finding about words that are not there",
                     "the words as they stand in the packet")
@@ -208,8 +213,8 @@ if verdict1 == 'fix-first' and not b1:
 if not b1:
     sound = section_body(p1, 'CHECKED AND SOUND')
     SOUND_SHAPE = ('CHECKED AND SOUND\n'
-                   '- FR-002 "at most 5 times" says what Settled Q2 says, "at most 5 attempts"\n'
-                   '- SC-001 names its number, 2 seconds')
+                   '- FR-002 preserves the limit in Settled Q2, "at most 5 attempts"\n'
+                   '- "An external retry queue" is out of scope because Strategy rejected C.')
     if sound is None:
         bad("pass 1: no blocking findings and no CHECKED AND SOUND section — "
             "'looks good' is not a valid return", SOUND_SHAPE)

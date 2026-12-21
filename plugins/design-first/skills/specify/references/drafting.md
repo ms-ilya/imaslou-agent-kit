@@ -30,10 +30,10 @@ is unavailable or no longer supports the claim, reopen that gap before using it.
   out-of-scope line and implementation constraint names the record entry it came
   from. A statement with no entry behind it is omitted and its unanswered choice deferred (R10). A
   scenario is keyed by its requirement and takes that requirement's sources.
-- **Say what the source says.** A requirement may restate a decision as testable
-  behaviour. It may not add a number, a condition or a case the entry does not
-  contain. When the requirement needs one, that is an open question, not a gap
-  for you to fill.
+- **Check both directions.** Trace each claim to its source. Then check each
+  settled outcome against the draft, including the scenarios. Preserve actors,
+  permissions, negation, limits, units, exceptions and uncertainty. If a number,
+  condition or case is missing, leave the choice open.
 - **The opening paragraph and the stories summarise.** They carry no tag, so
   they say nothing the tagged statements do not.
 - **One marker per deferred question.** Each `## Deferred` entry becomes one
@@ -95,11 +95,14 @@ Save the critic's reply verbatim as `<specdir>/critique.md`, then validate it:
 bash "<plugin-root>/scripts/check-critique.sh" <specdir>/critique.md --single --packet <specdir>/.work/critic-packet.md
 ```
 
-The script checks the reply's shape, that a clean verdict names what it
-checked, and that every quote is text the packet contains. When it fails, send
-its findings to the same critic once with `SendMessage` and save the corrected
-reply over the first. If it fails again, carry on: a finding whose quote is not
-in the packet is not acted on, and the report says so.
+The script checks the reply format, the checks behind a clean verdict and
+each finding's `QUOTE` against the packet. It normalizes whitespace and
+checks elided fragments separately. Before editing, verify the cited passage
+supports the finding, including literal text and conditions.
+
+On failure, send the errors to the same critic once with `SendMessage`.
+Save the corrected reply over the first. If it fails again, continue without
+acting on unsupported findings. Report which findings you left open.
 
 **Blocking findings:** fix them in the draft, re-run `check-spec.sh`, then run
 the critic once more on a packet that carries the first pass:
@@ -147,16 +150,14 @@ Read back both files and verify the affected links against the active record.
 
 Then set every ADR this run proposed to `Status: Accepted`.
 
-Report: paths · the coverage table with deferral counts · deferred items ·
-phases that did not run, with the reason · ADRs written · glossary terms · the
-critic's verdict and confidence, with the blocking ids that ship unresolved and
-the advisory ones left unapplied · decisions the publish output lists as cited
-nowhere.
+Report the publication result and paths first. Identify provisional outcomes
+and the evidence needed to settle them. Omit a recap of the spec.
 
-Counted cost (R6, R11): clarifying rounds, from `Round` in the record, and
-critic passes, from the critique files.
-
-Explain which outcomes remain provisional and what evidence would settle them.
+- Show the coverage table with deferral counts. List each deferred item once.
+- Name skipped phases and reasons, ADRs written, glossary terms and uncited decisions.
+- Give the critic's verdict, confidence, unresolved blocking IDs and unapplied
+  advice. Disclose missing review.
+- Count clarifying rounds from `Round` and critic passes from the files (R6, R11).
 
 If the user wants a one-page summary for an issue, write it inline from the
 spec.

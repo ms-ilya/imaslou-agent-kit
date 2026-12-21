@@ -130,8 +130,7 @@ assert_has "generated plist keys are read"        "NSCameraUsageDescription" "$(
 assert_has "_Generation maps to the key it makes" "UILaunchScreen"           "$(field generated info_plist_keys)"
 assert_has "source says where the keys came from" "build-settings"           "$(field generated info_plist_source)"
 
-# An INFOPLIST_FILE that names a file nobody can find is NOT an empty plist.
-# null means unread; only [] can support a finding of absence.
+# An unresolved plist cannot establish key absence.
 BROKEN="$ROOT/broken"
 pbxproj "$BROKEN/App.xcodeproj/project.pbxproj" App "com.apple.product-type.application" \
   'INFOPLIST_FILE = "Nowhere/Missing.plist";'
@@ -167,6 +166,7 @@ mkdir -p "$MAN/App/Resources" "$MAN/Widget"
 : > "$MAN/App/Resources/PrivacyInfo.xcprivacy"; : > "$MAN/Widget/PrivacyInfo.xcprivacy"
 : > "$MAN/App/Camera.swift"
 collect "$MAN" manifests >/dev/null
+assert_has "a generated plist without keys is read and empty" "[]" "$(field manifests info_plist_keys)"
 assert_has "manifests on disk but untied are unattributed" "unattributed" "$(field manifests privacy_manifest_source)"
 BESIDE="$ROOT/beside"
 pbxproj "$BESIDE/App.xcodeproj/project.pbxproj" App "com.apple.product-type.application" \
@@ -346,7 +346,13 @@ assert_has "an unknown option is refused, not read as a rule file" "unknown opti
 
 echo "findings validator"
 mk() { printf '%s' "$2" > "$ROOT/$1.json"; }
-mk good '{"category":"legal","status":"completed","checklist":[],"findings":[{"rule":"privacy-manifest-absent","guideline":"5.1.1","severity":"critical","verifiability":"PROVEN","target":"App","file":"App","absence":true,"issue":"No privacy manifest in this target","evidence":"no PrivacyInfo.xcprivacy under App/","resolutions":["Add a PrivacyInfo.xcprivacy to the App target"],"citations":[{"source":"guidelines","state":"verified"}]}]}'
+mk good '{"category":"legal","status":"completed","checklist":[],"findings":[{
+  "rule":"privacy-manifest-absent","guideline":"5.1.1","severity":"critical","verifiability":"PROVEN",
+  "target":"App","file":"App/Info.plist","absence":true,"issue":"No privacy manifest in the project",
+  "evidence":"\"privacy_manifest_source\": \"none-in-project\"",
+  "resolutions":["Add PrivacyInfo.xcprivacy to App and its Copy Bundle Resources build phase.",
+                 "If App uses no required-reason API and collects no data, declare an empty NSPrivacyAccessedAPITypes array."],
+  "citations":[{"source":"guidelines","state":"verified"}]}]}'
 mk invented '{"category":"legal","status":"completed","checklist":[],"findings":[{"rule":"totally-invented-rule-id","guideline":"7.9.9(z)","severity":"critical","verifiability":"PROVEN","target":"App","file":"App/A.swift","line":42,"issue":"An issue no catalogue rule describes","evidence":"let x = 1","absence":false,"resolutions":["Do the thing that resolves it"],"citations":[{"source":"guidelines","state":"verified"}]}]}'
 mk drifted '{"category":"legal","status":"completed","checklist":[],"findings":[{"rule":"privacy-manifest-absent","guideline":"1.2.3","severity":"suggestion","verifiability":"PROVEN","target":"App","file":"App","absence":true,"issue":"No privacy manifest in this target","evidence":"no PrivacyInfo.xcprivacy","resolutions":["Add a PrivacyInfo.xcprivacy"],"citations":[{"source":"guidelines","state":"verified"}]}]}'
 mk manual '{"category":"legal","status":"completed","checklist":[],"findings":[{"rule":"privacy-policy-url-absent","guideline":"5.1.1","severity":"critical","verifiability":"PROVEN","target":"App","file":"App","absence":true,"issue":"No privacy policy URL was found","evidence":"nothing","resolutions":["Add a privacy policy URL"],"citations":[{"source":"catalogue","state":"unverified"}]}]}'
@@ -367,12 +373,29 @@ expect "a missing clause cannot establish a verified guideline" good refuse --gu
 sed 's/"verified"/"unverified"/' "$ROOT/good.json" > "$ROOT/offline.json"
 expect "an offline run accepts a finding with an unverified guideline" offline pass
 expect "a partial text allows unverified findings" offline pass --guideline-text "$CUT"
+sed 's/"target":"App"/"target":"App","applies_to":{"storefronts":["BR"],"effective":"2026-06-01"}/' "$ROOT/offline.json" > "$ROOT/extra-scope.json"
+expect "an unscoped privacy finding cannot borrow the Brazil policy scope" extra-scope refuse
+
+mk probable '{"category":"legal","status":"completed","checklist":[],"findings":[{
+  "rule":"required-reason-api-undeclared","guideline":"5.1.1","severity":"critical","verifiability":"PROBABLE",
+  "target":"App","file":"App/Clock.swift","line":4,"absence":false,"evidence":"let ticks = mach_absolute_time()",
+  "issue":"The app reads the system clock without a matching category in the scanned manifest.",
+  "unconfirmed":"The scan did not inspect the manifest in the shipped bundle.",
+  "resolutions":["Declare the matching NSPrivacyAccessedAPIType with an approved reason.",
+                 "For a dependency call, upgrade to an SDK with a manifest before declaring it in the app."],
+  "citations":[{"source":"catalogue","state":"unverified"}]}]}'
+expect "a capped finding can state what remains unknown" probable pass
+sed '/"unconfirmed":/d' "$ROOT/probable.json" > "$ROOT/no-uncertainty.json"
+expect "a PROBABLE finding must explain its uncertainty" no-uncertainty refuse
+sed 's/"PROBABLE"/"PROVEN"/' "$ROOT/no-uncertainty.json" > "$ROOT/above-cap.json"
+expect "a source line cannot override the PROBABLE limit" above-cap refuse
+
 expect "an invented rule id is refused"             invented refuse --guideline-text "$GL"
 expect "a drifted guideline and severity is refused" drifted  refuse --guideline-text "$GL"
 expect "a MANUAL rule emitted as a finding is refused" manual refuse
 expect "PROVEN without a line is refused"           noline   refuse
 
-mk withheld '{"category":"legal","status":"completed","checklist":[],"findings":[],"withheld":[{"rule":"privacy-manifest-absent","target":"Widget","reason":"privacy_manifest_source is unreadable-project"}],"uncatalogued":["A hard-coded review prompt on first launch"]}'
+mk withheld '{"category":"legal","status":"completed","checklist":[],"findings":[],"withheld":[{"rule":"privacy-manifest-absent","target":"Widget","reason":"privacy_manifest_source is unattributed for Widget"}],"uncatalogued":["A hard-coded review prompt on first launch"]}'
 mk statusnote '{"category":"legal","status":"completed: withheld privacy-manifest-absent","checklist":[],"findings":[]}'
 expect "a withheld rule and an uncatalogued note are accepted" withheld pass
 expect "a note written into status is refused"       statusnote refuse
@@ -380,7 +403,7 @@ expect "a note written into status is refused"       statusnote refuse
 # A policy page that was fetched and checked by nothing is "retrieved". Without
 # that state the only words left for it are verified, which it is not, and
 # unverified, which says it was never fetched.
-mk retrieved '{"category":"legal","status":"completed","checklist":[],"findings":[{"rule":"privacy-manifest-absent","guideline":"5.1.1","severity":"critical","verifiability":"PROVEN","target":"App","file":"App","absence":true,"issue":"No privacy manifest in this target","evidence":"no PrivacyInfo.xcprivacy anywhere in the project","resolutions":["Add a PrivacyInfo.xcprivacy to the App target"],"citations":[{"source":"guidelines","state":"verified"},{"source":"policy","state":"retrieved"}]}]}'
+sed 's/"state":"verified"}/"state":"verified"},{"source":"policy","state":"retrieved"}/' "$ROOT/good.json" > "$ROOT/retrieved.json"
 expect "a retrieved policy source is accepted"       retrieved pass --guideline-text "$GL"
 
 mk anchorless '{"category":"design","status":"completed","checklist":[{"rule":"age-rating-questionnaire-unanswered","guideline":null,"severity":"critical","verifiability":"MANUAL","item":"Confirm completion of the age-rating questionnaire.","why_manual":"The responses are supplied in App Store Connect.","applies_to":{"effective":"2026-09-01"},"citations":[{"source":"guidelines","state":"verified"},{"source":"policy","state":"retrieved"}]}],"findings":[]}'
@@ -388,7 +411,7 @@ expect "an anchorless policy cannot claim a verified guideline" anchorless refus
 sed 's/{"source":"guidelines","state":"verified"},//' "$ROOT/anchorless.json" > "$ROOT/policy-only.json"
 expect "the same anchorless policy can cite its retrieved policy source" policy-only pass --guideline-text "$GL"
 
-mk regional '{"category":"business","status":"completed","checklist":[{"rule":"brazil-alternative-payment-terms","guideline":"3.1.1","severity":"warning","verifiability":"MANUAL","item":"Confirm eligibility for Brazilian payment terms.","why_manual":"The developer must confirm their terms in App Store Connect.","applies_to":{"storefronts":["BR"],"effective":"2026-06-01"},"citations":[{"source":"policy","state":"unverified"}]}],"findings":[]}'
+mk regional '{"category":"business","status":"completed","checklist":[{"rule":"brazil-alternative-payment-terms","guideline":"3.1.1","severity":"warning","verifiability":"MANUAL","item":"Confirm eligibility for Brazilian payment terms.","found_because":"The checkout lists Pix.","why_manual":"The developer must confirm their terms in App Store Connect.","applies_to":{"storefronts":["BR"],"effective":"2026-06-01"},"citations":[{"source":"policy","state":"unverified"}]}],"findings":[]}'
 expect "a scoped policy item can disclose unavailable evidence" regional pass
 sed 's/"BR"/"US"/' "$ROOT/regional.json" > "$ROOT/wrong-storefront.json"
 expect "a policy item cannot change the applicable storefront" wrong-storefront refuse

@@ -57,7 +57,7 @@ Files the drafting phase may open, and nothing else:
 ## Settled
 - **Q1 Where retry state lives** → in the existing checkpoint file. [P1]
   *Why:* one source of truth, and replay already reads it. Stated in the request. (r0)
-- **Q2 Attempt ceiling** → at most 5 attempts spread over 24h. [P2]
+- **Q2 Attempt ceiling** → at most 5 attempts per row over 24 hours. [P2]
   *Why:* survives a workday outage, bounds file growth. (r1)
 
 ## Frontier (askable now)
@@ -132,11 +132,10 @@ Superseded ## Settled entries land here. Drafting does not read this section.
    user-visible behaviour carries `[P1]`, `[P2]` or `[P3]`, where **P1 alone is
    a shippable slice.** Drafting assigns no priority the tree does not hold — a
    priority invented at drafting time is a decision the user never made.
-8. **A number that a success criterion will be built on lives in the answer, not
-   the rationale.** *"at most 5 attempts spread over 24h"* is an answer; *"a
-   sensible ceiling"* with the number buried in the `*Why:*` is not. The
-   unquantified-adjective scan exists to force the number in at the moment the
-   answer is given, when the user is there to supply it.
+8. **Keep the agreed number with the decision.** Preserve its unit and
+   time window. For a shorthand reply, include the selected wording in
+   the title and keep the reply verbatim after `→`. A limit that appears
+   only in `*Why:*` is missing from Clarifications and may be missed in review.
 9. **`## Problem` is one line and it is never blank.** An idea too vague to
    state in one line stops the run in Phase 0, before a record exists.
 10. **`## Reads` may name a file outside the repository.** Write it as it is —

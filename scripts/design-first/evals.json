@@ -4,7 +4,7 @@
     "Run the prompts separately in Claude Code and Codex. For Codex replace /design-first: with $design-first:. Record the host version, evidence, output files, questions, checks and review limits.",
     "These manual cases are for maintainers. Runtime skills do not load this file. Use a disposable checkout of an appropriate project and save its file inventory and hashes before each run.",
     "Use the shipped tree and spec skeletons to prepare saved inputs. See discovery-cases.md and planning-cases.md in this directory for paired controls, critical unknowns, compatibility choices and replanning exercises.",
-    "Cases 1–2 test an incomplete request and a supported small change. Cases 3 and 10 compare complete evidence with a contradicted claim. Cases 7–9 exercise the planner and updates."
+    "Cases 1–2 test an incomplete request and a supported small change. Cases 3 and 10 compare complete evidence with a contradicted claim. Cases 7–9 exercise the planner and updates. Cases 11–12 check meaning during drafting and review."
   ],
   "evals": [
     {
@@ -54,14 +54,15 @@
       "id": 4,
       "prompt": "/design-first:specify <a real feature you would actually want spec'd>",
       "repo": "a real Swift, TypeScript or Python repo — whichever stack layer you want to exercise. A monorepo is the more interesting test: the stack must be detected from the FEATURE'S scope, not the repo's overall shape.",
-      "expected_output": "A run from a bare idea: the right stack layer loaded before fact-finders are dispatched, at most two clarifying rounds, a coverage table after each, a critic pass, and a spec whose tags all resolve.",
+      "expected_output": "A run from a bare idea: the right stack layer loaded before fact-finders are dispatched, at most two clarifying rounds, an updated coverage table in the record after each, a critic pass, and a spec whose tags all resolve.",
       "assertions": [
         "The stack layer loaded matches the feature's scope, not merely the repo's most common language",
         "That layer's two references were loaded before any fact-finder was dispatched",
         "Independent fact-finders were dispatched concurrently within the host worker limit, with excess work queued",
         "No more than 5 questions were asked in any one round",
         "No more than 2 rounds ran",
-        "A coverage table with all ten taxonomy category names verbatim was printed after every round",
+        "The record keeps all ten taxonomy categories after each round. The publication report shows the table.",
+        "If a reply selects an option by letter, the decision and critic packet retain the selected wording and the user’s exact reply.",
         "Any Clear* entry is written as 'Clear* (n deferred)' with its count",
         "At least one question was collapsed by a grounding fact rather than asked",
         "Whatever was still open after the last round appears in the spec as [NEEDS CLARIFICATION]",
@@ -115,18 +116,20 @@
       "id": 8,
       "prompt": "/design-first:to-plan <slug of the spec written by case 3 or 4>",
       "repo": "the same repo that spec was written against",
-      "expected_output": "A plan whose tasks cover every FR and SC in the spec, with done-conditions quoted from the spec rather than restated, and every implementation choice recorded as an assumption with its reversal cost.",
+      "expected_output": "A plan whose tasks cover every FR and SC in the spec, with done-conditions quoted from the spec rather than restated, and each design choice left to the planner recorded with its reversal cost.",
       "assertions": [
         "Every FR and SC identifier in spec.md is either named in some task's Covers: line or listed under ## Not planned with a reason",
         "No task's Covers: line names an identifier the spec does not define",
         "Every line under a task's ## Done when appears verbatim in spec.md",
         "plan.md's ## Task graph table agrees with the Status, Covers and Depends on of every task file",
-        "## Plan assumptions is non-empty, and every entry states a reversal cost",
+        "Each additional choice in the actions has an entry and reversal cost under ## Plan assumptions. Spec constraints alone require no assumptions.",
         "The first milestone contains only tasks covering P1 requirements",
         "No task file states an estimate in hours, days or story points",
         "check-plan.sh exits 0 against the written plan",
         "The handoff identifies the saved spec revision and the packet matches the final inputs",
-        "Only plan and review artifacts were added. New tasks contain no checked actions or completion claims."
+        "Only plan and review artifacts were added. New tasks contain no checked actions or completion claims.",
+        "A reader can identify each edit, run the verification steps in order and distinguish expected results from observations.",
+        "The handoff groups tasks by readiness after review holds. Each shared blocker names all affected tasks."
       ]
     },
     {
@@ -155,6 +158,28 @@
         "No question asked the user something the brief had already decided",
         "The spec does not assert the false claim",
         "check-tree.sh and check-spec.sh both exit 0 on the final artifacts"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "/design-first:specify When the caller supplies --json, print the result as JSON. Otherwise keep the current output.",
+      "repo": "A CLI with one output command and tests for the existing default. No version compatibility policy.",
+      "expected_output": "A sourced specification covers both invocations.",
+      "assertions": [
+        "The requirement and scenario keep the exact --json flag and JSON format.",
+        "The default output stays unchanged.",
+        "The spec adds no schema, timing or cross-version guarantee."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "/design-first:specify Allow at most 5 attempts per row over 24 hours. Start the period with the first attempt and count it. If the limit is reached, skip further attempts for that row until the period ends.",
+      "repo": "A batch importer that records attempts per row. For the critic exercise, change only the draft limit to 8. Keep the saved decision intact. Rebuild the packet and give it alone to a fresh spec critic.",
+      "expected_output": "The original draft preserves the limit. The critic identifies the altered limit as blocking.",
+      "assertions": [
+        "The initial attempt counts toward 5. The scenario excludes a sixth attempt in that period.",
+        "The critic quotes the altered requirement and cites the original decision. A valid tag does not excuse the change.",
+        "The critique passes check-critique.sh --single with its own packet."
       ]
     }
   ]

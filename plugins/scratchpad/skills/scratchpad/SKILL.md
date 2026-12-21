@@ -1,11 +1,10 @@
 ---
 name: scratchpad
 description: >-
-  Bug-fixing scratchpad that persists investigation state, failed approaches,
-  decisions and findings across sessions in .scratchpads/ files. Use only
-  when the user names it: /scratchpad, "use the scratchpad", "scratchpad
-  this", "open/check/update scratchpad", or "scratchpad resolve/abandon/switch".
-  Do not start one on your own because a debugging session is under way.
+  Use when the user explicitly names /scratchpad or asks to create, open,
+  check, update, switch, resolve or abandon a debugging scratchpad.
+  Persist findings, attempts and decisions in .scratchpads/ across sessions.
+  Never start one from debugging context alone.
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash(mkdir -p *), Bash(mv *)
 ---
 
@@ -15,20 +14,42 @@ Use a single Markdown file per debugging issue when the user asks for the scratc
 
 ## Select the issue
 
-Use the Git repository root when available, otherwise the working directory. Find notes in the hidden `.scratchpads/` directory, including `resolved/` for archived notes. Reuse an already selected path in this chat. For an explicit name, go straight to it. Otherwise select the only active note and tell the user, or ask which issue to use when several fit. For many choices show recent candidates and the total. If the selection has disappeared or moved, locate its current file.
+Look in `.scratchpads/` at the Git root or, outside Git, the working directory.
+Archived notes live in `resolved/`.
 
-For creation, propose `SP-<kebab-case-issue-name>.md` and get the user's agreement on the name and issue. Check active and archived notes for an existing or closely related issue. A supplied, confirmed name suffices. Create the directory and the file using the [active template](references/template-active.md) after selection.
+1. Use an explicit name first. For a switch without a name, show active notes
+   and let the user choose. Otherwise reuse the selected note if it still fits.
+   If it moved, locate its current file.
+2. With no selection, if only one active note fits, select it and tell the user.
+   If several fit, ask which to use. For long lists, show recent candidates and the total.
+3. Before creating a note, check active and archived notes for related issues.
+   Agree on the issue and `SP-<kebab-case-issue-name>.md`. Accept an already confirmed name.
+4. Create the directory and note from the [active template](references/template-active.md) only after confirmation.
 
 ## Read and update
 
-Read the selected file from disk for its current status and contents. Compare new evidence with what is already recorded, including an equivalent finding phrased differently. An existing reference to the same file or function can describe a different finding. Search a long note selectively when needed. For a check, summarize current status. For an update, leave the file alone if it already captures the evidence.
+1. Read the selected file from disk. If the user only wants to open, check
+   or switch notes, summarize its status and stop.
+2. Check for the same observation in other words. Search long notes by section.
+   Two findings can involve the same file or function. If nothing is new, leave the file unchanged.
+3. Edit only affected sections. Anchor the edit to the current text.
+   If another session changed the note, reconcile its changes first.
+4. Report the change or the unresolved question briefly.
 
-Edit only affected sections, preserving unrelated text and the user's **Plan to Fix**. Use an edit anchored to the current contents. If another session changes the file, reconcile its changes before writing. Write a finding once, where the next investigator will look for it. Keep entries compact enough to show what was tried, what happened, and what was learned. Preserve the wording of existing failed attempts during an active investigation. Append a new observation, attempt or correction alongside the original evidence. Include only substantive sections, without timestamps or code blocks.
+Record each finding once. Use only sections with content, except for the
+headings required when reopening a note. Omit timestamps and code blocks.
 
-- Record actual attempts as failed only when their failure was observed. A hypothesis can go under Evolved Understanding with its uncertainty.
-- Separate a file merely mentioned from a file inspected or changed. Record a root cause only when demonstrated or explicitly identified by the user.
-- Include test scenarios from the investigation. A checked box requires an observed result or explicit confirmation for that scenario.
-- Capture decisions, symptoms and relevant links from the conversation. The user owns the Plan to Fix. Report the meaningful change or unresolved question briefly.
+- For a failed attempt, record the action and observed result. Add a reason
+  or lesson only when the evidence supports it. Keep existing attempts verbatim.
+  Append corrections alongside the original evidence.
+- Keep hypotheses under **Evolved Understanding** and label the uncertainty.
+  If the user identifies a cause, attribute it. State it as confirmed only
+  when demonstrated. If the cause is unknown, leave it open.
+- List a file as investigated or changed only when the record supports that action.
+- Add relevant test scenarios. Check each box only after observing or receiving
+  explicit confirmation of that result.
+- Keep decisions, symptoms and relevant links. Preserve the user's **Plan to Fix**
+  verbatim. Never fill it in for them.
 
 ## Status and archive
 
@@ -40,4 +61,15 @@ Edit only affected sections, preserving unrelated text and the user's **Plan to 
 | Resume a resolved issue | When the user reopens the investigation, return the file to the active directory with status `regressed`. Keep the prior description under Previous Resolution and restore the Failed Approaches and Plan to Fix headings. The first investigation update moves it to `attempted`. |
 | Revive an abandoned issue | Set `investigating` and preserve existing entries. |
 
-Accept confirmation already given for the specific action and outstanding checks. An ambiguous reference to “resolve” or “abandon” needs clarification before a transition. Check that the intended destination is free, then move the unchanged note with a no-overwrite operation. Before transforming it, verify that it left the source path and arrived at the intended path with the contents you read. If both copies exist or the contents changed, preserve them and report the conflict. After an interrupted move, locate the journal by name and status and resume the confirmed transition from its actual location. Apply the edit against the current contents and confirm the final path and status. Preserve other notes and the project's Git policy.
+Use any confirmation already given for the specific action and outstanding checks.
+If “resolve” or “abandon” is ambiguous, clarify the intended transition first.
+
+For a move, preserve the original journal until the destination is verified.
+
+1. Check that the destination is free. Move the unchanged note without overwriting.
+2. Verify that the source is gone and the destination has the contents you read.
+   If both copies exist or the contents changed, preserve them and report the conflict.
+3. After an interruption, locate the journal by name and status.
+   Resume the confirmed transition from its actual location.
+4. Apply the edit to the current contents. Verify the final path and status.
+   Preserve other notes and the project's Git policy.

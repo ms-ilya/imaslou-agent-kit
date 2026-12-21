@@ -49,13 +49,11 @@ Do not re-run it. Judge what a script cannot:
 The lens that justifies this document existing. A plan's characteristic failure
 is not being wrong — it is being confident about things nobody decided.
 
-- **Is every implementation choice in `## Plan assumptions`?** Read the action
-  items and find the decisions before you read the assumptions section, so what
-  it claims does not prime you: a type, a library, a file layout, a data shape.
-  Each one the spec did not settle must appear as an assumption with its
-  reversal cost (R21). **An assumptions section that is empty while the action
-  items name technologies is the single most likely blocking finding in this
-  pass.**
+- **Does each additional design choice have a reversal cost?** Check the
+  action items against the spec. For each type, library, layout or data
+  shape the plan selects, find the spec decision or a `## Plan assumptions`
+  entry with its reversal cost (R21). A missing choice or cost is blocking.
+  An empty section is valid when the plan makes no additional choices.
 - **Does the plan follow every implementation constraint the spec fixes?** The
   packet lists them. The user settled those before the plan, so they are not
   assumptions, and an action item that contradicts one is blocking.
@@ -92,10 +90,9 @@ reason, the label, the cost — never the thing itself.
 
 ## Discipline
 
-- **Quote verbatim, always.** Every finding carries the exact text it is about,
-  copied from the packet. A paraphrase is a finding nobody can check. A script
-  compares each quote with the packet and discards a finding whose quote is not
-  there.
+- **Quote verbatim.** Copy the disputed text from the packet into `QUOTE`.
+  Keep case, numbers, units, punctuation and flags exact. The checker flags
+  unsupported excerpts for correction.
 - **Commit to a verdict.** `ship` or `fix-first`, with calibrated confidence.
 - **Declare your blind spot.** Say what this pass could not assess.
 - **No empty diplomacy.** No preamble, no softening a blocking finding.

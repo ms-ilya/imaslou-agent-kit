@@ -1,13 +1,8 @@
 # Spec template
 
-A skeleton with slot descriptions. **What goes in each section is fixed; what it
-says is not.** Every section below has a job. A section with nothing to say is
-left out, not padded; the one exception is Out of scope, which stays and says
-that nobody asked. No other heading is added: a statement under a section this
-template does not define is checked by nothing, and `check-spec.sh` fails it.
-
-The spec is read by a person and by an agent. That is what the stable identifiers
-and the source tags are for, and it is why they cost one line each.
+Use only the headings below. Omit empty sections except Out of scope.
+If nobody set a scope boundary, say so there. Use the record's terms
+throughout the stories, requirements, criteria and scenarios.
 
 ## Contents
 - Sections
@@ -56,7 +51,7 @@ FR-001  Given <state>, when <action>, then <observable result>.
 
 ## Chosen approach
 
-<The strategy, in three sentences. Then the rejected ones with their reasons.>
+<State the chosen strategy and why. Give each rejected option and its reason once.>
 
 ## Principle deviations
 
@@ -89,33 +84,26 @@ FR-001  Given <state>, when <action>, then <observable result>.
 
 ## A requirement states behaviour, not implementation
 
-> **If the sentence names a type, a library or a function, it is a design note.
-> If the user decided it, it goes under Implementation constraints with its tag.
-> If the strategy phase chose it, it goes in the chosen-approach section.
-> Otherwise cut it.**
+Name the observable result. If the record identifies the actor, name it.
+Keep user-facing names and flags exact. Put user-mandated implementation
+details under Implementation constraints with a source tag. Put strategy
+choices under Chosen approach. Omit unsupported details.
 
-| ✗ Implementation | ✓ Behaviour |
+| Source | Requirement |
 |---|---|
-| "Use a bloom filter to dedupe incoming rows." | "A row already ingested is not ingested twice, and the check does not require a full table scan." |
-| "Add a `--json` flag that calls the JSON encoder." | "Output is machine-readable on request, and the machine-readable form is stable across versions." |
+| "Deduplicate incoming rows." | "The importer accepts each incoming row at most once." |
+| "Return JSON when the user specifies `--json`." | "When the user specifies `--json`, the command returns JSON." |
+
+Neither request sets a performance target or promises compatibility across versions.
 
 ## A success criterion names its number
 
-> **A criterion passes if you can state the number that would prove it. Cannot
-> name the number → it fails.**
+Keep the agreed bound, unit, time window and test conditions. Use digits
+in the criterion. For example, “At most 5 attempts per row over 24 hours”
+limits attempts. Replacing “attempts” with “retries” can allow an extra attempt.
 
-| ✗ Cannot name the number | ✓ Names it |
-|---|---|
-| "The list scrolls smoothly." | "The list holds 60fps while scrolling 1,000 rows on the oldest supported device." |
-| "Retries do not overload the endpoint." | "No endpoint receives more than 1 retry per 30s regardless of backlog depth." |
-
-A criterion whose number the interview never settled is **not** written with an
-invented number. It is written as an open question.
-
-**Write the number as digits.** `in all 3 cases`, not `in all three cases`. A
-criterion is checked by comparing against a value, and a reader who has to parse
-English to find that value will eventually parse it differently. `check-spec.sh`
-warns on a criterion that names no digit.
+If the user asks for smooth scrolling without a target, leave the frame
+rate open. Record the missing target once under Open questions.
 
 ## Source tags
 
@@ -169,10 +157,7 @@ only for a question known to affect no planned behavior. An uncertain scope
 needs investigation before any claim of readiness. Never duplicate a marker
 inline or treat it as a source. Remove only resolved markers on amendment.
 
-This is the enforceable form of "draft from the record, not from the
-conversation": an input prohibition cannot be checked, an output property can.
-`check-spec.sh` fails an untagged statement; whether a tagged one says what its
-source says is the critic's to judge.
+`check-spec.sh` checks the tags. The critic checks what the sources support.
 
 ## Identifiers are stable
 
@@ -193,6 +178,6 @@ otherwise.
 
 ## What the spec never contains
 
-No implementation plan, no task breakdown, no file-by-file change list, no
-estimates. The spec stops at what and why. How is somebody else's document, and
-mixing them produces a spec that is obsolete the first time the plan changes.
+Keep the user's implementation constraints and the agreed strategy.
+Leave the implementation plan, task breakdown, file-by-file changes and
+estimates out of the spec.

@@ -35,6 +35,23 @@ Reuse diff, source and caller evidence from the reviewed snapshot. Reopen a loca
 
 ## Report
 
-Lead with findings ordered by impact. Give the shortest precise file/line range, symbol, triggering scenario, consequence and a practical correction. CRITICAL covers a reachable crash, data loss or serious security impact. MAJOR covers user-visible incorrect behavior or a consequential race or leak. For either include the relevant source excerpt and any caller evidence. Use MINOR for a concrete maintainability issue and NIT for a small style issue. Combine duplicate descriptions of the same failure and keep distinct findings, including missed callers. Use a question or coverage note when the evidence is incomplete. If nothing actionable surfaced, say which target you reviewed and mention any material limitation.
+Lead with findings in impact order. Report each distinct failure once.
+Use the narrowest file and line range, then name the symbol.
+State the trigger, observed or reachable effect and practical correction.
+Keep affected callers with the finding. Keep separate failures distinct.
 
-Present the findings once. For 20 or more findings also save the full report to `code-review-YYYY-MM-DD.md` in the project root per the plugin's report convention, unless the user requested chat-only output. If the path is already occupied, use an unused numbered suffix and return the actual path. No code change or posting to a PR is part of a review.
+| Severity | Use for | Include |
+|---|---|---|
+| CRITICAL | Reachable crash, data loss or serious security impact | Relevant source excerpt and caller evidence |
+| MAJOR | User-visible incorrect behavior or a consequential race or leak | Relevant source excerpt and caller evidence |
+| MINOR | Concrete maintainability cost | A brief explanation of the cost |
+| NIT | Small style issue | The applicable convention or cost |
+
+If a guard excludes the trigger, drop that suspicion. If evidence is missing,
+state the question or coverage gap separately. If no actionable issue remains,
+name the target reviewed and any material limitation.
+
+Present the findings once. For 20 or more, also save the full report as
+`code-review-YYYY-MM-DD.md` in the project root unless the user requested chat only.
+If the path is occupied, use an unused numbered suffix. Return the actual path.
+Leave the code unchanged. Do not post to the PR.

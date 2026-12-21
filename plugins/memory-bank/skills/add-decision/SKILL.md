@@ -1,18 +1,27 @@
 ---
 name: add-decision
 description: >-
-  Add a technical decision (ADR-style) to a feature's DECISIONS.md in the
-  Memory Bank. Use this skill when the user says "add decision for X",
-  "record decision for X", "decision for feature X", or provides a decision
-  in the format "feature: decision description".
+  Use when the user asks to record a technical decision for a Memory Bank
+  feature or supplies a decision as "feature: decision description".
+  Add the accepted choice to the feature's DECISIONS.md.
 argument-hint: "<feature name>: <decision>"
 allowed-tools: Read, Write, Edit, Glob
 ---
 
 # Record a feature decision
 
-Interpret `$ARGUMENTS` as `<feature name>: <decision>`, splitting on the first colon. Use [runtime conventions](../../references/runtime.md) for host-specific paths and tools. Clarify a missing feature or decision. Resolve the matching feature folder inside `memory-bank/`. If it does not exist, ask whether the user wants it created through `/update-memory-bank`.
+Use [runtime conventions](../../references/runtime.md) for installed paths and host tools.
+Split `$ARGUMENTS` on the first colon in `<feature name>: <decision>`.
+Clarify a missing feature or decision. Find the feature folder in `memory-bank/`.
+If missing, ask whether to create it with `/update-memory-bank`.
 
-Read its current DECISIONS.md, or start a file with the [DECISIONS.md template](../memory-bank/references/templates.md). Give the new entry a title, an explicit `Status: Accepted` field and the decision itself. Put it at the top of the decision list. Include supplied context, rationale, rejected alternatives and consequences. Ask for material missing details and leave optional details open. User decisions can precede implementation, so describe the choice as made and only claim implementation when evidenced.
-
-If this decision is already recorded, report that. Preserve prior entries and user wording. Add a “Superseded by” link to an earlier decision only when the replacement is established. Use a targeted edit against the current contents and reconcile any concurrent changes before writing.
+1. Read the current DECISIONS.md. If the choice is already recorded, report
+   the existing entry and stop. If the file is missing, use the
+   [DECISIONS.md template](../memory-bank/references/templates.md).
+2. Clarify material gaps. Omit optional details the user did not supply.
+3. Put the title, `Status: Accepted` and the user's decision first under Decisions.
+   Keep the supplied context, rationale, rejected alternatives and consequences.
+   Acceptance alone does not establish implementation or verification.
+4. Preserve prior entries and user wording. Add a “Superseded by” link only
+   when the new decision replaces an earlier one.
+5. Reconcile concurrent edits before writing. Change only the affected entries.

@@ -32,26 +32,16 @@ session's model when no host override applies. You can request a supported
 model explicitly.
 
 
-## The problem
-
-AI agents make mistakes during debugging. They try approaches that fail, go in circles, and lose context between sessions. Without a record of what was tried and why it failed, every new session starts from zero.
-
-## The solution
-
-A `.md` file per bug or issue acts as a debugging notebook during investigation, then becomes a clean summary once the fix lands. One command handles everything: `/scratchpad:scratchpad`.
-
-Failed attempts stay visible. They form a map of dead ends so the AI does not repeat them. When the issue is resolved, noise gets stripped and only the solution remains.
-
 ## What it does
 
 The skill opens the named or selected scratchpad and reads its current contents. Checking status or switching notes is read-only. On an update, the agent compares findings with the current record and edits the affected sections. An equivalent finding already recorded needs no write. The agent checks for conflicting changes before replacing or moving a file.
 
 ### What gets tracked
 
-- Failed approaches - what was tried, what happened, why it is wrong, actual insight
+- Failed approaches — the action, observed result and any supported explanation or lesson
 - Edge cases - living checklist that grows into the definition of "done"
 - Related files - investigated, changed, root cause
-- Architectural decisions - short decision records, expanded into full format when resolved
+- Architectural decisions — the choice and any recorded rationale, alternatives and consequences
 - Error messages and symptoms - key observations, not full stack traces
 
 ### Lifecycle
@@ -79,25 +69,18 @@ Intent is detected from natural language. No sub-commands to remember:
 | You say... | What happens |
 |-----------|--------------|
 | `/scratchpad:scratchpad` | Create new or update existing scratchpad from conversation context |
-| `/scratchpad:scratchpad resolve` | Confirm with user, then transform into a solution record and move to `resolved/` |
+| `/scratchpad:scratchpad resolve` | Confirm the archive, move the intact note to `resolved/` and summarize the fix |
 | `/scratchpad:scratchpad abandon` | Confirm with user, mark as dead end, keep as warning |
 | `/scratchpad:scratchpad switch` | List active scratchpads, let user pick a different one |
 
-### Resolve transformation
+### Evidence and resolution
 
-Resolving a scratchpad rewrites it completely:
-- All failed approaches are removed (useful insights are saved first)
-- The summary retains the confirmed fix and useful lessons. Outstanding tests keep their unchecked state even when the user approves archiving.
-- A solution section is populated from the successful fix
-- The file moves to `.scratchpads/resolved/`
-
-### Anti-hallucination rules
-
-- Only findings explicitly stated or demonstrated in the conversation are recorded
-- Discussed-but-untested hypotheses are NOT failed approaches
-- Files mentioned but not opened are NOT "investigated"
-- Plan to Fix is user-written only; The agent never auto-populates it
-- Root Cause is only populated when conclusively demonstrated
+- Record a failed approach only after observing a failure. The cause can remain unknown.
+- Attribute a cause reported by the user until the evidence confirms it.
+- List a file as investigated only after inspection.
+- Keep the user's Plan to Fix unchanged.
+- On resolution, remove failed attempts after retaining supported lessons and corrections.
+  Keep the confirmed fix and outstanding follow-ups. Leave unchecked tests open.
 
 ## Capabilities used
 

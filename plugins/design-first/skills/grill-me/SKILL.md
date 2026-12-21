@@ -18,9 +18,10 @@ a solution, write a spec or start the task.
 
 | ID | Rule |
 |---|---|
-| **R8** | Do not ask the user what a fact-finder could look up, or what their own input already answers. One such question costs the trust every other question depends on. |
-| **R11** | State no number you cannot count. Token spend, context percentage and elapsed cost cannot be observed from inside a run, so reporting one is invention. |
-| **R13** | Enforce the rules the project stated, never your own taste. A rule nobody wrote down is not a finding. |
+| **R8** | Use the supplied answers and available evidence before asking the user. Never ask for a fact you can verify. |
+| **R11** | Use only sourced numbers and verified counts. Do not estimate token use, context percentage or elapsed cost. |
+| **R13** | Apply the project’s stated rules. A style preference alone is not a defect. |
+| **R22** | Lead with the outcome. Cut repetition. Use one term per concept. Put conditions first. In English, aim for 20 words per instruction and 25 per description. Meaning, uncertainty, exact quotes and required formats take priority. |
 
 ## Interview the consequential gaps
 
@@ -44,11 +45,11 @@ assumption or conflict. Briefly explain the goal, consequential assumptions and 
 change if one were false. Mention a smaller viable option when there is one. Preserve
 independent outcomes when a missing fact holds up only part of the task.
 
-Ask only when plausible answers change the work, the user can decide, and existing evidence
-cannot settle the issue. If a trial or another source is needed, record the decisive check.
-Explain what each question changes and recommend an option when the evidence or trade-off
-supports one. Ask for the observable consequence of a vague answer. Wait for actual replies
-before treating a choice as settled.
+Ask only when the user can settle a choice that changes the work.
+Ask about one decision per question. Give its evidence and consequence once.
+Recommend an option only when evidence or a trade-off supports it.
+If the answer is vague, ask what the user would observe. Wait for the reply before recording a decision.
+If a trial or another source must settle the issue, record the decisive check.
 
 Batch independent questions within the host's limits. In `--fast`, ask at most one round
 of four questions. At default depth, stop as soon as the evidence supports a verdict,
@@ -111,13 +112,14 @@ Cite each decision, goal, completion condition and exclusion at the point of
 use. Use `U1`, `U2`, … for distinct excerpts of direct input, `R1.1` for answer
 1 in round 1, or the actual document path and supporting section for an
 external decision. Record only the excerpts needed to establish those choices.
+For a shorthand reply, include the corresponding option and its exact wording
+in the numbered question. Keep `Answered:` verbatim, including qualifications.
 Leave out `Recommended:` for facts such as dates and counts. Keep unanswered
 questions separate. Never manufacture a round or an approval.
 
-Before giving the verdict, check the saved brief's consequential claims against their
-sources. Move unsupported conclusions to Assumed or Open questions, with their
-consequences. Reuse the evidence already gathered and revisit only changed or conflicting
-facts.
+Compare the saved brief with its sources in both directions. Keep each
+decision, limit and exception. Move unsupported conclusions to Assumed or
+Open questions with their consequences. Reopen only changed or conflicting evidence.
 
 Assign each unanswered issue a stable Q number. If talking cannot resolve
 a critical unknown, save the brief as **provisional**. Keep the decision it
@@ -126,10 +128,7 @@ Preserve the other decisions. On resumption resolve only the IDs for which
 the evidence now answers that check. Keep their source and disposition in
 Decided and leave the other IDs unchanged.
 
-Explain what the user can do now and which assumptions or unresolved issues
-limit that verdict. A tentative preference need not hold up unrelated work.
-
-Match the brief's length to the task. Leave out a section with nothing in it,
-except "Out of scope" and "Open questions", which say "none" when that is true.
-
-End in chat with the verdict, its basis and the path of the brief.
+Omit empty sections except "Out of scope" and "Open questions". Write "none"
+there when accurate. In chat, give the verdict, its basis and the brief path.
+Say what can proceed and which assumptions or open questions limit the rest.
+Skip the interview recap.

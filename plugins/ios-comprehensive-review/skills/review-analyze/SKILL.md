@@ -1,6 +1,6 @@
 ---
 name: review-analyze
-description: Review changed Swift files from the captured PR or branch, producing resumable per-file findings. Standalone stage of review-all.
+description: Use for standalone analysis of captured Swift changes. Produce resumable per-file findings for review-all.
 disable-model-invocation: true
 allowed-tools:
   - Read
@@ -18,5 +18,10 @@ For each changed file provide its `path`, `added_lines`, `new_symbols`, the capt
 - Name each output `review-[SAFEPATH].json` in the review directory. Remove the trailing `.swift`, replace `/` with `--`, spaces with `__` and remaining dots with `_DOT_`. For every non-deleted path whose mapped name collides with another non-deleted path, use `review-.N.json`, where N is its zero-based index in the original `changed_files` array. The report uses the same mapping to identify missing reviews.
 - Reuse a complete file-analyzer result for this target and file. Before assigning a write, check the review directory and destination. Preserve symlinks, unrecognized files and ambiguous partial output. If a collision prevents writing, report the path and retain the run for recovery. Retry failed work only when there is a specific recoverable cause. If an analyzer result with recorded verdicts must be replaced, invalidate its old verdicts before accepting replacement findings.
 - Include removed hunks in the review of a surviving file. An empty list of added lines may mean a guard, a cleanup call or a condition was removed. Use skipped status only after establishing there is no behavioral change to examine.
+
+Tell each analyzer to put the trigger and effect in `issue`. Keep exact
+excerpts in `evidence`. Use `fix` only for a supported correction.
+If two failures share a line, name each failure in its own `issue`.
+The builder groups findings by file, line, issue text and agent.
 
 For standalone use, report coverage and point to `review-cross-check`.

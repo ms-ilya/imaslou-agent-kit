@@ -1,10 +1,17 @@
 # Resolved Scratchpad Template
 
-When a scratchpad is resolved, it **transforms** from an investigation journal into a clean knowledge artifact. This is the target structure.
+After the confirmed move, summarize the fix in the past tense.
 
-## Transformation Rules
-
-Before removing failed-attempt entries, account for each recorded “Actual insight.” Carry its supported lesson into the description or solution. If later evidence supersedes the lesson, record the correction and why. Use past tense and the confirmed fix. Preserve user-written plans and outstanding follow-ups under their existing heading or a Maintainer Notes section, with their original status and ownership. Only an actual architectural decision belongs under ADRs. Include its rationale, consequences and alternatives when grounded in the record. Keep the checked state of each test scenario. Consent to archive with an outstanding case leaves that case unchecked. Drop the Investigated list and retain Changed and Root Cause paths when supported.
+1. Review each recorded “Actual insight” before removing failed attempts.
+   Keep supported lessons. If later evidence supersedes a lesson, record the correction and why.
+2. Describe the observed problem and confirmed fix. A successful fix alone
+   does not establish a cause. Keep user-reported causes attributed.
+3. Preserve the user's plan and follow-ups verbatim under their original
+   heading or Maintainer Notes. Retain ownership and status.
+4. Keep each test's checked state. Approval to archive leaves outstanding checks open.
+5. Drop Investigated. Keep supported Changed and Root Cause paths.
+6. Include only recorded architectural decisions. Use their actual status.
+   Omit unsupported fields and empty sections.
 
 ## Template
 
@@ -15,7 +22,7 @@ Before removing failed-attempt entries, account for each recorded “Actual insi
 resolved
 
 ## Description
-[What happened, why, and how it was resolved. Include relevant lessons.]
+[Symptom, known cause if any, and supported lessons]
 
 ## Solution
 [What was done to fix it. Direct, no false starts.]
@@ -35,13 +42,11 @@ resolved
 ## Architectural Decisions (ADRs)
 
 ### ADR: [Title]
-**Status**: Accepted
+**Status**: [Recorded status]
 **Context**: [Why this decision was needed]
 **Decision**: [What was decided]
-**Consequences**:
-- Positive: [...]
-- Negative: [...]
-**Alternatives Considered**: [What was rejected and why]
+**Consequences**: [Known benefits or costs]
+**Alternatives Considered**: [Recorded options and reasons]
 
 ## Related Scratchpads
 - `SP-other-issue.md` — connection

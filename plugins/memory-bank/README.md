@@ -33,19 +33,11 @@ session's model when no host override applies. You can request a supported
 model explicitly.
 
 
-## The problem
-
-AI agents and new developers spend too much time figuring out how features work. Wikis go stale. READMEs get outdated. Knowledge lives in git history, code comments, and people's heads; every new session starts from zero.
-
-## The solution
-
-A documentation system that records what is true right now about a project, organized by feature. One command documents a feature through code analysis, structured output, and checks against actual source code.
-
-No made-up information. Every file path, type name, and behavioral description is checked against the real codebase using the host’s file search and reading tools before anything is written.
-
 ## What it does
 
 The Memory Bank creates a `memory-bank/` folder at the project root with two layers.
+Source files establish current behavior. Maintainers supply plans and decisions.
+An accepted decision can still await implementation.
 
 Root-level documentation covers the whole project:
 

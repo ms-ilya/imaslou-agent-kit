@@ -13,12 +13,12 @@
     {
       "name": "scratchpad",
       "source": "./plugins/scratchpad",
-      "description": "Context-preserving debugging journal. Command: /scratchpad."
+      "description": "Track debugging attempts, findings and decisions across sessions."
     },
     {
       "name": "memory-bank",
       "source": "./plugins/memory-bank",
-      "description": "Living project documentation with anti-hallucination verification. Commands: init, update, system-update, add-decision."
+      "description": "Document project and feature behavior from source code. Record plans and decisions separately."
     },
     {
       "name": "multi-agent-debate",
@@ -43,7 +43,7 @@
     {
       "name": "appstore-guideline-auditor",
       "source": "./plugins/appstore-guideline-auditor",
-      "description": "Read-only App Store guideline audit for native iOS projects. Findings graded by severity and by evidence strength, citations checked against Apple's current text, plus a generated App Store Connect checklist."
+      "description": "Audit native iOS projects for App Store guideline risks. Grade findings by severity and evidence, flag unverified citations and list manual App Store Connect checks."
     },
     {
       "name": "design-first",

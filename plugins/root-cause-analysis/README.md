@@ -44,4 +44,9 @@ The result identifies which symptoms each finding explains, cites its evidence a
 
 Standard and Full reports use `rca-reports/RCA-<kebab-case-issue-name>.md`. When a material cause remains unresolved, the report uses `rca-reports/RCA-<name>-PARTIAL.md` and names the check that could resolve the uncertainty. A Quick investigation reports an inconclusive result inline.
 
-If checkout requests timed out because the latest release retried an empty response indefinitely, rolling back that release could restore service. Ending the retry loop on an empty response would address the cause. A test that returns an empty response and checks that checkout completes could verify the fix.
+For example, suppose a trace shows checkout retries an empty response indefinitely.
+
+| Action | Expected result |
+|---|---|
+| Roll back the affected release to restore service. | Checkout latency returns to the previous operating range. |
+| Stop the retry loop on an empty response. | A test with that response completes without a further retry. |

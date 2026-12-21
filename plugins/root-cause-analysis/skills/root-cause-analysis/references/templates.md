@@ -1,6 +1,9 @@
 # RCA report template
 
-Use the sections that help explain this incident. Cite the same observation by its source or evidence ID wherever the report relies on it. Put the conclusion and its limits at the top.
+Lead with the conclusion and its limits. Use only relevant sections.
+Record each observation once. Refer to its source or evidence ID when explaining a link.
+Under Evidence, include the result that distinguished competing explanations.
+If none did, say which alternatives still fit.
 
 ```markdown
 # RCA — [issue]
@@ -20,11 +23,27 @@ Leave severity unassessed when impact is unknown.]
 material link. Include a contributing factor when it explains impact or recovery.]
 
 ## Evidence
-[Source or ID | observation | what it establishes. Include the result of a
-discriminating check, or the existing evidence that settles the question.]
+| Source or ID | Observation | What it establishes |
+|---|---|---|
+| [Trace, revision or test] | [Actual input and result, if known] | [Supported link or limit] |
 
 ## Recommended actions
-[Proposed action | causal link addressed | how to verify the result.]
+
+| Proposed action | Causal link addressed | How to verify |
+|---|---|---|
+| [Condition, then action] | [Mechanism or contributing factor] | [Check and observable success criterion] |
 ```
 
-For a partial report, use **Root Cause (Inconclusive)** as the diagnosis heading. Give the established portion of the chain, the competing explanations or missing link, and why existing evidence leaves the question open. Under **Recommended Next Steps**, name the most useful observation or experiment and what each outcome would tell us. Keep any recommendations conditional on the evidence they require.
+## Partial reports
+
+1. Use **Root Cause (Inconclusive)**. State what the evidence establishes.
+   Identify the missing link and explain why the available observations cannot settle it.
+2. Use **Recommended Next Steps**. Name the next check and the input or
+   measurement it requires. Give the implication of each possible result.
+3. If you propose a remedy, state the condition that would justify it.
+   Include the check and expected result. Never report a proposed test as passed.
+
+For example, a timeout does not identify which step was slow. Check the
+request trace. If the delay preceded dispatch, inspect the queue.
+If it followed dispatch, trace the downstream call. If no trace survives,
+capture timings on recurrence and leave the original cause open.

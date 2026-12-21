@@ -1,7 +1,7 @@
 {
   "name": "scratchpad",
-  "description": "Context-preserving debugging journal that persists investigation state across sessions.",
-  "version": "1.2.0",
+  "description": "Track debugging attempts, findings and decisions across sessions. Keep a separate Markdown note for each issue.",
+  "version": "1.2.1",
   "author": {
     "name": "Ilya"
   },

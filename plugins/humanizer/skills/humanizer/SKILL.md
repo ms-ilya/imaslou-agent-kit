@@ -3,8 +3,9 @@ name: humanizer
 description: >-
   Rewrites text for natural phrasing, clear structure, and a consistent voice
   while preserving meaning. Use when the user asks to humanize or de-slop text,
-  says it sounds like AI, reads like ChatGPT or is too robotic, or asks to make
-  it sound human or natural, or requests a prose-style audit without rewriting.
+  says it sounds too robotic, like AI or like ChatGPT, asks for a natural
+  voice, requests a rewrite in simplified technical English (STE80),
+  or asks for a prose-style audit without rewriting.
   Text that merely looks AI-generated is not a request to rewrite it.
 argument-hint: "[text or file path to humanize]"
 allowed-tools:
@@ -43,6 +44,12 @@ Compare the finished passage with the original in both directions. Did every sub
 Preserve protected text exactly, including internal whitespace, Unicode and repeated occurrences. This includes quotations, citations, URLs, code, commands, literal paths, formulas, identifiers, structured data and user-kept wording. Preserve reference targets, table structure and data, and everything outside the requested scope including separators. Copy fixed spans from the original and compare them at their actual locations. Clarify editable values before changing a fully structured file if the request leaves them unspecified.
 
 - **English.** Keep idiom, technical terms, pronouns and degrees of certainty. Use an impersonal construction when the source leaves responsibility open. Changing “A decision is expected” to “We expect to decide” assigns the decision to the speaker's group. “I haven't tested it yet” leaves the result open.
+- **Simplified technical English.** Only for an explicit rewrite in this style,
+  put conditions before the actions they limit. Use one action per step and
+  consistent terms. Keep the named actor unless the source identifies the reader
+  as that actor. Preserve permissions, warnings, exceptions and literal spans.
+  Use the [technical example](references/full-example.md#simplified-technical-english)
+  when splitting a step might change its meaning. Do not claim formal ASD-STE100 compliance.
 - **Russian.** Preserve ты/вы, speaker gender when expressed, register, aspect, impersonal actors and the attachment of «только» and negation. «Не обязан» permits a choice. «Не должен» can prohibit it. Keep grammatical dashes, ё/е preferences and deliberate colloquialisms. Use the [Russian guide](references/russian.md) for a tricky collocation, clause attachment, voice or other language-specific decision.
 - **Mixed text.** Edit each segment in its language. Preserve switches, quotations, shared references and technical vocabulary. Translate only on request. For other languages, keep uncertain wording and disclose material language limitations.
 

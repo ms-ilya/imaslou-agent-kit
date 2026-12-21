@@ -1,6 +1,6 @@
 ---
 name: review-report
-description: Stage 4 of 4 — verify the critical and warning findings in .ios-review-temp/ against the code, then build the final iOS/Swift review report. review-all runs every stage.
+description: Use for the final review-all stage. Verify critical and warning findings in .ios-review-temp/ and build the iOS review report.
 disable-model-invocation: true
 allowed-tools:
   - Read
@@ -16,6 +16,14 @@ Use the [runtime conventions](../../references/runtime.md) for roles and host to
 
 Run `bash "<plugin-root>/scripts/findings-worklist.sh"`. If it fails, report the error and retain the run for recovery. Each output row is a critical or warning finding that still needs a verdict. An empty list can proceed directly to the builder. Give nonempty rows to the bundled `finding-verifier` role with the captured diff and access to source at the reviewed revision. Keep a file's findings together when practical. Assign an unused `verdicts-N.json` output per worker in the local review directory, avoiding all existing files and symlinks. Give it a fresh context independent of the author of the finding.
 
-Use the actual verdict files and the builder's missing-verdict accounting. If a worker failed for a recoverable reason, retry only its still-pending rows using the worklist. If fresh independent review is unavailable, leave those findings unverified. Missing evidence cannot refute a finding.
+The builder marks both missing and `uncertain` verdicts as unverified.
+An `uncertain` verdict completes verification for that row. After a
+recoverable failure, rerun the worklist and retry only the rows it returns.
+Without fresh independent review, leave those findings unverified.
+Missing evidence cannot refute a finding.
 
-Run `bash "<plugin-root>/scripts/build-report.sh"`. On failure retain artifacts for resumption. On success return `.ios-review-temp/ios-review-report.md`, the builder's counts and any known gaps. In a standalone run the optional next stage is `review-cleanup`.
+Run `bash "<plugin-root>/scripts/build-report.sh"`.
+On failure, retain the artifacts for resumption. On success, return
+`.ios-review-temp/ios-review-report.md`, the builder's counts and known gaps.
+Leave the generated report intact. Cleanup verifies its exact contents.
+In a standalone run the optional next stage is `review-cleanup`.

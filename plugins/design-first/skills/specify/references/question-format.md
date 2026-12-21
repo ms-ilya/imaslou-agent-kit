@@ -1,139 +1,63 @@
-# Round format
+# Clarification rounds
 
-A round is **one markdown block followed by one question-tool call.** They
-render differently and have different limits. The block is your message; the
-picker shows only its own fields. Anything the user needs in order to answer has
-to be in a field or in the block above the call, because text written after the
-call is not seen until the picker has been answered.
+Ask about one decision per question. Say what the answer changes (R4).
+For example, “Billing imports `rate` at `client/billing.py:1`. Removing
+`rate` would break that import. Must the old name keep working?”
 
-The content is the same every round, whatever the feature. The field table
-below describes **Claude Code only**. In Codex, use the available question
-tool's actual schema and limits (including Plan-mode-only restrictions). If the
-whole round does not fit, ask one numbered message instead of splitting it into
-multiple pickers. Put open questions in a supported free-text field when the
-host provides one. Never send `preview` or `multiSelect` unless supported.
-An asynchronous tool call does not answer the questions: wait for the reply
-before recording decisions or drafting from them.
+Base a recommendation on evidence, a constraint or a specific trade-off.
+Identify general practice as such. If there is no basis for a preference,
+say so. Never invent a benefit, cost or user decision.
 
-## Contents
-- The two channels
-- The field mapping
-- Two more rules
-- Content discipline
-- Round layout, in order
-- How round 2 differs
+## Assemble the round
 
-## The two channels
+Resolve facts before the round (R2). Defer new research to the next round.
+Ask at most five questions across chat and the picker (R9). Use fewer
+when possible. Send one message with the applicable items in this order.
 
-| | **Channel A** — `AskUserQuestion` | **Channel B** — markdown |
-|---|---|---|
-| Carries | closed questions, 2–4 mutually exclusive answers | open questions and material grounding or coverage changes |
-| Rendered as | a picker showing only its own fields | the assistant message |
-| Hard limits | ≤4 questions per call, 2–4 options each | none |
-| Per question | `header` ≤12 chars · `question` prose · `multiSelect` · `options[]` | free |
-| Per option | `label` 1–5 words · `description` prose | free |
-| Always added | an **"Other"** option, automatically | — |
+1. In round one, give the findings, paths and questions they settled in
+   fewer than ten lines. Skip findings already shown. In round two, refer
+   to settled answers by ID.
+2. Mention only coverage changes needed for the decision. Keep the table in the record.
+3. Number open questions by record ID. Include assumptions only if they affect the choice.
+4. In round one, explain that `skip` defers a question and `stop` ends
+   the interview and drafts from the available answers.
+5. If the picker fits the round, call it once, last. Include the consequence
+   in each question so the user can answer from the picker alone.
 
-**≤5 questions per round across both channels** (R9). Four closed plus one open
-is the usual shape. Five open is legal; five closed is not — the picker caps at
-four. When fewer earn a slot, ask fewer.
+If the tool is unavailable or the round does not fit, use one numbered
+message for the entire round. List options by letter. Put a supported
+recommendation first and label it. Accept answers in the user's own words.
 
-## The field mapping
+Wait for actual replies to all questions, including those in chat. An
+asynchronous acknowledgement supplies no answer. Add new questions to
+the next round's frontier.
+
+Keep the user's reply verbatim. If they answer with a letter, a short label
+or “yes”, put the exact choice it refers to in the `## Settled` title.
+For example, `- **Q2 Attempt ceiling (B — at most 5 attempts per row over 24 hours)** → B`
+keeps the limit available to the critic. Record the rationale and round
+as usual. Preserve qualifications. If the choice is ambiguous, keep it open.
+
+## Host fields
+
+In Codex, follow the available tool's schema and limits. Use a free-text
+field for open questions when supported. Omit unsupported fields.
+
+In Claude Code, use `AskUserQuestion` for up to four closed questions
+with two to four options each. Keep `header` within 12 characters and
+labels within five words. The picker adds Other. Use `multiSelect: true`
+only for independent scope or priority selections. Reserve `preview` for
+single-choice strategy comparisons of at most 12 lines, without full code.
+
+For example, assume the project already uses a timer to scan checkpoints.
 
 ```skeleton
-header:      "Trigger"                     ← ≤12 chars, renders as a chip
-question:    "What starts a retry?
-              Why it matters: it decides whether retry state lives in the row or
-              in a queue, which changes the schema."
+header: "Retry"
+question: "What starts a retry? This determines whether the importer needs a queue."
 multiSelect: false
 options:
-  - label:       "Periodic sweep (Recommended)"
-    description: "No new infrastructure, and the table is already the source of
-                  truth for delivery state."
-  - label:       "In-process timer"
-    description: "Lowest latency; lost on restart."
-  - label:       "External queue"
-    description: "Most durable; adds a dependency this service does not have."
+  - label: "Periodic scan (Recommended)"
+    description: "Reuse the existing checkpoint timer."
+  - label: "External queue"
+    description: "Add a queue to deliver retry requests."
 ```
-
-Three consequences that are easy to lose:
-
-1. **"Why it matters" goes inside `question`.** A separate line above the call is
-   not part of the picker.
-2. **The recommendation is the first option, with `(Recommended)` appended to the
-   label** — not bolded prose, not a sentence afterwards. Labels are 1–5 words,
-   so the *reason* lives in `description`.
-3. **"Other" always exists.** An Other answer is recorded verbatim as the
-   decision. If it raises a new question, that question joins the frontier for
-   the next round — it never reopens this one.
-
-`multiSelect: true` is right for exactly one shape: *"which of these are in
-scope?"*, or its twin *"which of these belong in the first shippable slice?"* A
-multi-select on a genuine either/or produces an unanswerable spec.
-
-`preview` is single-select only and renders monospace, side by side. It is for
-**strategy selection**, where the user compares shapes, and never for a round.
-Blocks are ≤12 lines and show *shape*, never full code.
-
-## Two more rules
-
-- **One `AskUserQuestion` call per round, never two.** Two pickers in a row read
-  as an interrogation.
-- **If `AskUserQuestion` is unavailable, the whole round is Channel B**, as one
-  numbered block. The cap and the content rules do not change. Number the
-  questions by their ids in the record, keep a closed question's options as a
-  lettered list with the recommended one first and labelled, say that an answer
-  in the user's own words is accepted, and leave out the line announcing a
-  picker.
-
-## Content discipline
-
-**Every question carries a recommendation, and the recommendation says what it
-rests on**: the repo, a stated constraint, or a trade-off you can name. When
-general practice is all there is, say that it is general practice. When you have
-no basis to recommend anything, say so and ask anyway; a reason made up to fill
-the slot is worse than none.
-
-| ✗ Ungrounded | ✓ Grounded |
-|---|---|
-| "Recommended: idempotent writes — it's best practice." | "Recommended: idempotent writes — every row already carries a stable source id, so dedupe costs one index." |
-| "Recommended: MVVM — it's the standard pattern." | "Recommended: keep state on the parent — the two sibling screens already do, and the diff stays in one file." |
-
-**Every question names what the answer changes** — a file, a shape, a schema, a
-test. Never "this is important".
-
-| ✗ Generic | ✓ Names the change |
-|---|---|
-| "Why it matters: this is an important architectural decision." | "Why it matters: it decides whether retry state is a column on the existing row or a new queue — a migration either way, but a different one." |
-| "Why it matters: it affects the user experience." | "Why it matters: it decides whether progress goes to stdout, which makes the tool unpipeable, or to stderr, which does not." |
-
-## Round layout, in order
-
-Everything but the picker is one markdown block, and the picker comes last.
-
-1. **Grounding block** — round 1 only, under ten lines: what was found, with
-   paths, and what it made unnecessary to ask. When Phase 1 already showed this,
-   do not repeat it.
-2. **Material coverage changes** that the user needs to answer. Keep the full table in the design record.
-3. **Open questions**, numbered, each with a suggestion and a why-it-matters.
-   Mention an assumption here only when it affects the choice.
-4. **The offer** — `skip` defers a question; `stop` ends the interview and drafts
-   from what exists. Explain these options on the first round.
-5. Use the question tool when it fits the round.
-
-When the round has open questions, end your turn after the picker so the user
-can answer them in a reply. If the picker returns the user's answers to every
-question synchronously, the run can continue. An asynchronous acknowledgment
-is not an answer; wait for the user's reply before continuing.
-
-**No preamble, no praise.** Start with the evidence needed to answer, or the question itself.
-
-A fact needed for a question is found before the round is rendered (R2). One
-that turns out to be needed mid-round becomes a grounding task for the next
-round, never a pause in this one.
-
-## How round 2 differs
-
-There is no grounding block, and questions may refer to settled answers by
-number (*"given Q2 → shared in-flight work, what should a second caller see if
-it fails?"*). Everything else is the same.

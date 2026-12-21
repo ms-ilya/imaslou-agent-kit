@@ -1,6 +1,7 @@
 # Active Scratchpad Template
 
-Only include sections that have content. A brand-new scratchpad might only have Status, Issue Description, and one or two others. Add sections as they earn content — never pad with empty headers.
+Include only sections with content. Keep the user's plan verbatim.
+Omit optional fields that lack evidence.
 
 ```markdown
 # SP: [Issue Name]
@@ -9,7 +10,7 @@ Only include sections that have content. A brand-new scratchpad might only have 
 investigating
 
 ## Issue Description
-[1-3 sentences. What is broken and under what conditions.]
+[Describe the failure and the conditions that trigger it.]
 
 ## Error / Symptom
 [Optional. Key error message or observable symptom. 1-2 lines, not full stack trace.]
@@ -27,22 +28,22 @@ investigating
 - `path/to/file.ts` — what was modified
 
 ### Root Cause
-- `path/to/file.ts` — `functionName()` — why it breaks
+- [Demonstrated cause and supporting evidence, or a cause attributed to the user. Include a path only if known.]
 
 ## Failed Approaches — DO NOT RETRY
 
 ### Approach: [Short name]
-- **What was tried**: [1 sentence]
-- **What happened**: [1 sentence]
-- **Why it's wrong**: [1 sentence]
-- **Actual insight**: [1 sentence]
+- **What was tried**: [Action taken]
+- **What happened**: [Observed result]
+- **Why it's wrong**: [Optional. Supported explanation of the failure]
+- **Actual insight**: [Optional. What the evidence established]
 
 ## Plan to Fix
 
 ## Architectural Decisions (ADRs)
 
 ### Decision: [Short title]
-Decided [X] over [Y] because [Z].
+[Record the decision. Include the rationale and alternatives only if known.]
 
 ## Related Scratchpads
 - `SP-other-issue.md` — how it relates

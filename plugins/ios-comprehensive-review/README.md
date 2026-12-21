@@ -45,7 +45,7 @@ What it checks:
 - Per-file: force unwraps, memory leaks, threading, Swift Concurrency (`@Sendable`, actor isolation, continuations), unused code, naming
 - Cross-file: duplicate code, breaking API changes (including deleted functions), design violations, over-engineering
 - Test-aware: fewer warnings for test files (force unwraps, naming)
-- Verified: an independent agent re-reads the code behind every critical and warning finding. What it can disprove is moved to a "Dropped by verification" section with the reason; what it cannot decide stays, marked unverified
+- Verification covers critical and warning findings. An independent reviewer can confirm, refute or leave a finding uncertain. The report lists refuted findings with reasons under "Dropped by verification". Uncertain findings and those still awaiting a verdict remain visible as unverified.
 - Resumable: picks up where it left off if interrupted
 
 **When to use this vs `ios-quick-review`:** This plugin targets large PRs and branch reviews requiring parallel analysis, cross-file checks (duplicates, breaking changes, design issues), and resumability. `ios-quick-review` fits smaller changes where detailed per-file checks (performance, side effects, compliance) and scope confirmation matter more.

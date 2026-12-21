@@ -28,12 +28,11 @@ Run as tests. Each fails loudly or passes; there is no middle.
 
 ## Lens 2 — Consistency
 
-**Does each statement say what its source says?** The packet prints the text of
-every decision and grounding fact the tags cite, directly under the statements.
-Compare them. A requirement that adds a number, a condition or a case its source
-does not contain asserts something nobody decided, and that is blocking. So is a
-requirement that follows the claim in a fact graded `contradicted` instead of
-what the code was found to do.
+Compare each statement and scenario with the cited decisions and facts in
+the packet. Check both directions. Flag added promises and lost conditions,
+including actors, permissions, negation, exceptions, bounds, units and time
+windows. A change of meaning is blocking even if the tag resolves.
+For a `contradicted` claim, use the observed behaviour.
 
 The opening paragraph and the user stories carry no tags. They may summarise the
 tagged statements. A claim in either that no tagged statement makes is blocking.
@@ -73,7 +72,7 @@ Three outcomes, and the middle one is the valuable artifact:
 | ✗ Should not have blocked | ✓ Blocking |
 |---|---|
 | "The wording of FR-003 is awkward." — style, advisory at most | "FR-003 requires an offline mode; the chosen strategy assumes a live connection." — contradicts the strategy |
-| "Consider adding a `--verbose` flag." — a new idea, not a defect | "FR-006 stops retrying after 3 attempts; Settled Q2, which it cites, says at most 5." — says what its source does not |
+| "Consider adding a `--verbose` flag." — a new idea, not a defect | The requirement counts retries. Its source counts all attempts, including the first. |
 
 **A deliberate gap is not a defect.** The packet carries the coverage table and
 the deferred list precisely so that a `[NEEDS CLARIFICATION]` marker reads as a
@@ -83,13 +82,13 @@ either as incomplete is a misread of the packet, not a finding.
 
 ## Discipline
 
-- **Verbatim citation.** Every finding quotes the exact text it is about, copied
-  from the packet. A paraphrase is a finding nobody can check. A script compares
-  each quote with the packet and discards a finding whose quote is not there.
+- **Verbatim citation.** Copy the disputed text from the packet into `QUOTE`.
+  Keep case, numbers, units, punctuation and flags exact. Put the explanation
+  in `WHY`. The checker flags unsupported excerpts for correction.
 
   | ✗ Paraphrase | ✓ Verbatim |
   |---|---|
-  | "The spec says retries should be reasonably fast." | QUOTE: "retries complete promptly" — no number, and no settled answer gives one |
+  | "The spec says retries should be reasonably fast." | QUOTE: "retries complete promptly" |
 
 - **Forced verdict.** `ship` or `fix-first`, with calibrated confidence. "It
   depends" is useless from a critic.
@@ -104,20 +103,9 @@ either as incomplete is a misread of the packet, not a finding.
 
 ## The anti-rubber-stamp rule
 
-A critic returning nothing is the failure mode, exactly as a debate where
-everyone agrees is a failed debate.
-
-> **If nothing is blocking, list what was specifically checked and found sound.
-> Each item quotes the text or names the identifier it is about. "Looks good" is
-> not a valid return.**
-
-| ✗ Rubber stamp | ✓ Sound |
-|---|---|
-| "No issues found. The spec is well written." | "FR-002 "at most 5 times over 24 hours" says what Settled Q2 says, "at most 5 attempts spread over 24h"." · "SC-001 names its number, 500ms." · "P1 (FR-001 to FR-003) is shippable without P2." |
-
-Equally, do not manufacture a blocking finding. There is one re-run; a fabricated
-defect spends it and teaches the orchestrator to discount you. Advisory exists
-for the real-but-not-blocking case.
+If nothing blocks delivery, name the checks that passed. Identify the
+statement and the source that supports it. Do not invent defects.
+Treat wording preferences as advisory at most.
 
 ## Output
 
@@ -150,8 +138,9 @@ CHECKED AND SOUND
 
 Leave out a section that has nothing in it. Two exceptions:
 
-- `CHECKED AND SOUND` is required whenever `BLOCKING` is empty. Each item quotes
-  the text it checked or names the identifier it is about. Two items at least.
+- `CHECKED AND SOUND` is required whenever `BLOCKING` is empty. Give at least
+  two checks. For each, quote the statement or name its ID and identify
+  the supporting source.
 - `RECONCILIATION` appears only on a second pass, when the packet carries the
   first pass's blocking findings. One line per id listed there, the disposition
   directly after the id: `fixed` or `not fixed`. A finding that is not fixed

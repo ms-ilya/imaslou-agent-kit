@@ -1,115 +1,105 @@
-# ABOUTME: The exact layout of an audit report — verdict first, then findings, then the checklist.
+# App Store audit report
 
-Use when preparing the report from validated category results.
+Use the validated category results and their catalogue rules. Lead with the
+verdict. Count findings after deduplication. Keep manual checks and withheld
+rules out of the finding counts.
 
-## Why the verdict comes first
+## Verdict
 
-A developer decides whether to keep reading before they decide whether to read
-at all. A report that opens with its first finding makes them scan for a
-conclusion that is never stated, and the conclusion is the thing they came for:
-can I submit this.
+Use the first matching row.
 
-## Skeleton
+| Condition | Verdict |
+|---|---|
+| Any critical finding | `NOT READY — N critical finding(s)` |
+| A category is missing or failed validation twice | `INCOMPLETE — <categories> unavailable` |
+| Any warning | `LIKELY READY — N warning(s) to review` |
+| Otherwise | `READY` |
+
+Append each applicable limit once.
+
+- If critical findings and missing categories coexist, append `· <categories> unavailable`.
+- If any source is unverified, append `· citations unverified this run`.
+- If the collector reports degraded coverage, append `· degraded scan`. List the recorded reasons below the summary.
+- If rules were withheld, append `· N rule(s) withheld`. List them under Rules withheld.
+
+## Layout
 
 ```markdown
 # App Store audit — <app name>
 
-**NOT READY — 3 critical finding(s)** · citations unverified this run
+**<verdict and limits>**
 
-<one line: N targets scanned, M findings, K checklist items, run date>
+<targets scanned> · <findings> · <checklist items> · <run date>
 
 ## Findings
 
 ### <target name> (<kind>)
 
-#### [critical · PROVEN] <rule title>
-Guideline 5.1.1 · rule `privacy-manifest-absent`
+#### [<severity> · <verifiability>] <rule title>
+<guideline if present> · rule `<id>` · <source and citation state>
 
-<what is wrong, one or two sentences>
+<observed issue and any supported effect>
 
-**Evidence** — `CleanWidget/Info.plist`
-> no PrivacyInfo.xcprivacy anywhere in the project (`privacy_manifest_source: none-in-project`)
+**Evidence** — `<file and line, or file for an absence>`
+> <exact evidence>
 
-**Resolve by** — either:
-- Add a PrivacyInfo.xcprivacy to the CleanWidget target
-- Declare an empty NSPrivacyAccessedAPITypes array if it reaches no required-reason API
+**Not confirmed** — <missing fact for a PROBABLE finding>
 
-**Applies to** — Brazil storefront, from June 2026 · policy source retrieved, not checked
-
-#### [warning · PROBABLE] <rule title>
-...
-**Not confirmed** — could not confirm whether the Stripe charge is for a
-digital or a physical good.
+**Resolve by**
+- <condition, if any, followed by the action>
 
 ## App Store Connect checklist
 
-Items no code scan can decide. Each says why.
-
-- [ ] **Confirm the privacy policy URL resolves** — the URL lives in App Store
-      Connect and its reachability depends on a live server.
-      *Shown because* the scan found account creation in `AccountView.swift`.
+- [ ] <action> — <why the scan cannot decide it>
+      <rule, source state and applicable scope>
+      <what triggered a conditional item>
 
 ## Rules withheld
 
-Omit this section when empty.
+- `<rule>` — <target> — <missing evidence or citation drift>
 
-- `current-sdk-rule` — cites guideline 2.5.10, which Apple's retrieved text
-  marks intentionally omitted.
-- `usage-description-missing` — needs CleanWidget's Info.plist, which was not
-  read (`info_plist_source: unresolved`). Absence could not be established.
-- `safety` — the category did not run: its findings file failed validation
-  twice (`findings[0]: missing required field 'evidence'`).
+## Missing categories
+
+- `<categories>` — <missing output or validation failure>
 ```
 
-## Rules for the body
+Omit inapplicable fields and empty sections. Group categories with the same
+failure. Never count a missing result or a withheld rule as passed.
 
-**Verdict line.** `NOT READY — N critical finding(s)` with any critical.
-Otherwise `INCOMPLETE — <categories> did not run` when a rule category's
-findings were missing or failed validation, because rules nobody evaluated
-cannot be reported as passed. Otherwise `LIKELY READY — N warning(s) to review`
-with warnings, and `READY` with neither. A `NOT READY` verdict from a run with a
-missing category carries `· <categories> did not run`. Append
-`· citations unverified this run` when any source went unverified, and
-`· degraded scan` when anything the collector needed could not be read. The
-suffixes exist so the verdict cannot read stronger than the run that produced it.
+## Entries
 
-**Citation states are printed in their own words.** `verified` means the cited
-guideline number exists in Apple's text retrieved on this run and is not marked
-intentionally omitted. A policy source is `retrieved` at most, and is printed
-as retrieved.
+- Group findings by target, then severity. Keep both grades in the heading.
+- Aim for 25 words per description and 20 per instruction. Give one action
+  per step. Keep exact quotes, identifiers, conditions and exceptions intact.
+- For a confirmed absence, label the source of the quoted evidence. Omit the line number.
+  For PROBABLE, name the unconfirmed fact.
+- Include every resolution. Number dependent steps. Use “either” only for
+  alternatives. Put each condition before the action it limits.
+- Give every MANUAL item its `why_manual`. Show `found_because` only when a
+  scan result triggered the item.
+- On both findings and checklist items, show the rule's `applies_to` only
+  when supplied. Keep all storefronts and effective dates. Never borrow
+  scope or citations from another item.
+- Preserve each source state. `verified` confirms the guideline number only.
+  An applicable policy page can be `retrieved` at most. Keep `unverified`
+  where the check lacked evidence.
 
-**A withheld rule is not a passed rule.** Where rules were withheld, the verdict
-also carries `· N rule(s) withheld`, because `READY` with four rules withheld is
-a different statement from `READY` with none, and the difference is exactly the
-one a developer needs before they stop looking.
+## Example finding
 
-**Grouping.** Target first, then severity within it. A developer fixes one
-target at a time, and a widget's problems are not the app's.
+This offline example uses a target with a readable plist and no manifest
+in the scanned project. Use the actual target and evidence for each run.
 
-**Both grades, always, in the heading.** Severity says how bad it is if true.
-Verifiability says how firmly the code supports saying it is true. Printing only
-one collapses the distinction the whole catalogue is built on.
+```markdown
+#### [critical · PROVEN] Shipping target has no PrivacyInfo.xcprivacy
+Guideline 5.1.1 · rule `privacy-manifest-absent` · catalogue unverified
 
-**Evidence is quoted, never paraphrased.** If it cannot be quoted, the finding
-is not PROVEN.
+The scan found no privacy manifest in the project.
 
-**Every resolution, not the first one.** Where a finding admits two fixes, print
-both under "either". Choosing for the developer means choosing with less
-information than they have.
+**Evidence** — `App/Info.plist` · collected target context
+> "privacy_manifest_source": "none-in-project"
 
-**PROBABLE findings print what was not confirmed.** That sentence is what lets
-a reader decide whether the finding is worth their time, and it is the only
-thing separating a graded uncertainty from a guess.
-
-**Checklist items say why they are there.** An item shown because the scan found
-something names what it found. An item that always applies says nothing extra.
-A checklist that lists everything unconditionally is one people learn to skip.
-
-## What not to do
-
-- Do not print a count you did not compute. The verdict's number is the length
-  of the critical findings list, not an impression of it.
-- Do not merge the checklist into the findings. They have different bars: a
-  finding says the code is wrong, a checklist item says the code cannot tell.
-- Do not soften a `NOT READY` verdict with encouragement. The count is the
-  message.
+**Resolve by**
+1. Add `PrivacyInfo.xcprivacy` to the App target.
+2. Include the file in the target's Copy Bundle Resources build phase.
+3. If the target uses no required-reason API and collects no data, declare an empty `NSPrivacyAccessedAPITypes` array.
+```

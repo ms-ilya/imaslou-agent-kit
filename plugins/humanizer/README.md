@@ -56,7 +56,7 @@ A dash, three-item list, technical term or regular sentence length is not a defe
 
 The recorded workflow checks the exported artifact against its selected hash. Before an authorized write-back it also checks that the destination still matches the captured source, then verifies the written bytes against the selected hash. Structure and Unicode diagnostics are available for specific questions about rhythm, repetition, controls or spacing. [Read-only inspection](skills/humanizer/references/stages.md#read-only-inspection)
 
-An explicit editing request does not trigger a second permission question merely because the text has few issues. If no change is justified, the plugin returns the original and says so.
+An explicit editing request does not trigger a second permission question merely because the text has few issues. If no change is justified, the plugin returns the original. A text-only request gets no commentary.
 
 An explicit full-text rewrite permits reformulating already grammatical prose. Meaning and register remain protected; ordinary sentence frames and paragraph boundaries do not. Light requests limit intensity; section-only requests limit editable boundaries. More rewriting is not itself a quality target or a guarantee of lower detector scores.
 
@@ -80,6 +80,7 @@ The skill does not start merely because pasted text looks AI-generated; request 
 | “Humanize this blog post” | Edit the actual problems while preserving the author's existing voice and opinions |
 | “De-slop this email” | Edit directly when the meaning and scope are clear, keeping meaningful courtesies and context |
 | “Make this README less robotic” | Keep technical terms, code, requirements and useful navigation intact |
+| “Rewrite these instructions in simplified technical English (STE80)” | Put conditions before actions. Preserve permissions, limits and exact commands. See the [example](skills/humanizer/references/full-example.md#simplified-technical-english). |
 | “Humanize just the intro” | Change only the introduction |
 | “Light pass” | Warranted local fixes across the catalog; no broader restructuring |
 | “Tier 1 only” | Restrict pre-existing style findings to Tier 1; semantic/scope failures and new regressions still count |
