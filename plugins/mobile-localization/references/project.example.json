@@ -1,4 +1,6 @@
 {
+  "project_id": "replace-with-unique-project-id",
+  "resources": ["Resources/Localizable.xcstrings"],
   "source": "en",
   "targets": ["de", "es", "fr", "pt-BR", "ru"],
   "regions": {"en": "en-US", "es": "es-ES"},
@@ -10,31 +12,45 @@
     {
       "id": "workspace",
       "source": "workspace",
+      "source_forms": ["workspaces"],
       "meaning": "Shared container for a team's files",
       "context": "Team settings, invitations and navigation",
-      "approved": {"en-US":"workspace", "de-DE":"Arbeitsbereich", "es-ES":"espacio de trabajo", "fr-FR":"espace de travail", "pt-BR":"espaço de trabalho", "ru-RU":"рабочее пространство"},
-      "forbidden": {"ru-RU":["воркспейс"], "pt-BR":["área de trabalho"]},
-      "inflection": {"ru-RU":"Decline both words. In the workspace → в рабочем пространстве."},
+      "approved": {
+        "en-US": ["workspace", "workspaces"],
+        "de-DE": ["Arbeitsbereich", "Arbeitsbereiche"],
+        "es-ES": ["espacio de trabajo", "espacios de trabajo"],
+        "fr-FR": ["espace de travail", "espaces de travail"],
+        "pt-BR": ["espaço de trabalho", "espaços de trabalho"],
+        "ru-RU": ["рабочее пространство", "рабочих пространства", "рабочих пространств", "рабочего пространства"]
+      },
+      "forbidden": {"ru-RU": ["воркспейс"], "pt-BR": ["área de trabalho"]},
+      "inflection": {"ru-RU": "Decline both words. In the workspace → в рабочем пространстве."},
       "exceptions": ["import.original_title"]
     },
-    {
-      "id": "orbit",
-      "source": "Orbit",
-      "meaning": "Product name",
-      "context": "All branded surfaces",
-      "brand": true,
-      "locked": true
-    }
+    {"id": "orbit", "source": "Orbit", "meaning": "Product name", "context": "All screens", "brand": true, "locked": true}
   ],
-  "history": [{"date":"2026-03-10", "id":"workspace", "decision":"Product approved the shared-container term for team settings."}],
   "context": {
     "team.leave": {
       "screen": "Team settings", "component": "destructive action", "risk": "high",
       "scenario": "Remove membership only. The workspace survives.",
+      "concepts": ["workspace"], "evidence": ["Views/TeamView.swift"]
+    },
+    "Resources/Localizable.xcstrings#workspace.count": {
+      "screen": "Workspace list", "component": "header badge",
+      "uses": [
+        {"caller": "acceptInvite", "before": "Invitation pending", "after": "Membership added"},
+        {"caller": "leaveWorkspace", "before": "Member", "after": "Membership removed"}
+      ],
+      "variables": {"count": "Accessible workspaces after the action"},
+      "neighbors": ["Join", "Leave"],
+      "samples": {"short": [0, 1, 2], "long": [9999]},
+      "count_domain": {"min": 0, "max": 9999, "format": "integer"},
+      "layout_risk": "The number may wrap away from its noun at large text sizes.",
       "evidence": ["Views/TeamView.swift"]
     }
   },
+  "history": [{"date": "2026-03-10", "id": "workspace", "decision": "Use the same term in invitations and settings."}],
   "exceptions": [
-    {"file":"Localizable.xcstrings", "locale":"fr", "key":"brand.short", "check":"identical", "reason":"Approved international logotype"}
+    {"file": "Resources/Localizable.xcstrings", "locale": "fr", "key": "brand.short", "check": "identical", "reason": "International logotype"}
   ]
 }

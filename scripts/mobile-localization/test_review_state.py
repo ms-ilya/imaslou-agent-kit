@@ -2,6 +2,7 @@
 
 import json
 import plistlib
+import sqlite3
 import unittest
 
 from test_workflow import catalog, decision, unit
@@ -36,7 +37,7 @@ class ReviewState(unittest.TestCase):
         self.assertEqual(row["context"]["risk"], "high")
         self.assertCountEqual(row["context"]["evidence"], ["Caller.swift", "Screen.swift"])
         app.record([decision(row, "Открыть", "self")], status=2)
-        app.record([dict(decision(row, "Открыть"), risk="high")])
+        app.review([dict(decision(row, "Открыть"), risk="high")])
         app.call("report", status=1)
         approved = app.approve()
         self.assertIn("approval", app.results()[0])
@@ -67,7 +68,63 @@ class ReviewState(unittest.TestCase):
         reopened, = app.items()
         self.assertEqual(reopened["prior_decision"]["risk"], "high")
         app.record([decision(reopened, "Открыть", "self")], status=2)
-        app.record([dict(decision(reopened, "Открыть"), risk="high")])
+        app.review([dict(decision(reopened, "Открыть"), risk="high")])
+        app.call("report", status=1)
+        self.assertIn("approval", app.results()[0])
+
+    def test_upgrading_a_legacy_journal_cannot_downgrade_a_high_risk_hold(self):
+        app = self.app
+        app.call("scan", *self.scope)
+        question = hold(app.items()[0])
+        app.record([question])
+        db = sqlite3.connect(app.work / "run.sqlite")
+        self.addCleanup(db.close)
+        with db:
+            # Recreate the 1.0.0 records with no per-input hashes or neutral receipt.
+            meta = json.loads(db.execute("SELECT data FROM run").fetchone()[0])
+            for key in ("inputs", "journal_id", "schema_version", "plugin_version", "project_id"):
+                del meta[key]
+            del meta["options"]["resource"]
+            meta["snapshot"] = "previous plugin snapshot"
+            db.execute("UPDATE run SET data=?", (json.dumps(meta),))
+            old = json.loads(db.execute("SELECT data FROM decisions").fetchone()[0])
+            for key in ("response", "binding", "project_id"):
+                del old[key]
+            old["fingerprint"] = "previous plugin fingerprint"
+            db.execute("UPDATE decisions SET data=?", (json.dumps(old),))
+            db.execute("UPDATE log SET data=? WHERE event='decision'", (json.dumps(old),))
+        for action in ("packet", "report"):
+            self.assertIn("Rescan", app.call(action, status=2))
+        for args in ((), ("--recheck",), ()):
+            report = app.call("scan", *self.scope, *args, status=1)
+            self.assertEqual(report["gate"], "blocked")
+            self.assertEqual(report["counts"]["ru"]["pending"], 1)
+            self.assertEqual(app.results()[0]["findings"][-1]["reason"], question["reason"])
+            row, = app.items()
+            self.assertEqual(row["recheck_reasons"], ["legacy review"])
+            self.assertEqual(row["prior_decision"]["reason"], question["reason"])
+            self.assertNotIn(question["reason"], str(app.call("packet", "--blind")))
+            app.record([decision(row, "Открыть", "self")], status=2)
+            self.assertNotIn("approval", app.results()[0])
+        app.review([dict(decision(row, "Открыть"), risk="high")])
+        app.call("report", status=1)
+        self.assertIn("approval", app.results()[0])
+
+    def test_reverting_translation_does_not_remove_high_risk_of_same_source(self):
+        app = self.app
+        initial = self.target.read_bytes()
+        app.call("scan", *self.scope)
+        app.record([hold(app.items()[0])])
+        app.call("scan", *self.scope, "--recheck", status=1)
+        app.review([dict(decision(app.items()[0], "Открыть"), risk="high")])
+        app.call("report", status=1)
+        app.call("apply", app.approve(), "--confirm")
+        self.target.write_bytes(initial)
+        app.call("scan", *self.scope)
+        row, = app.items()
+        app.record([decision(row, "Открыть", "self")], status=2)
+        self.assertEqual(row["prior_decision"]["risk"], "high")
+        app.review([dict(decision(row, "Открыть"), risk="high")])
         app.call("report", status=1)
         self.assertIn("approval", app.results()[0])
 
@@ -75,7 +132,7 @@ class ReviewState(unittest.TestCase):
         app = self.app
         scope = ("--source", "en", "--key", "doc.save")
         app.call("scan", *scope, "--depth", "full")
-        app.record([decision(app.items()[0])])
+        app.review([decision(app.items()[0])])
         self.assertEqual(app.call("report")["gate"], "technical-and-linguistic-checks-passed")
         app.call("scan", *scope, "--mode", "ux-review")
         app.record([hold(app.items()[0])])
@@ -85,13 +142,13 @@ class ReviewState(unittest.TestCase):
         app.call("scan", *scope, "--depth", "full")
         row, = app.items()
         self.assertEqual(row["source"], "Save file")
-        app.record([decision(row)])
+        app.review([decision(row)])
         self.assertEqual(app.call("report")["gate"], "technical-and-linguistic-checks-passed")
 
     def test_ux_hold_withdraws_existing_target_approval(self):
         app = self.app
         app.call("scan", *self.scope)
-        app.record([decision(app.items()[0], "Открыть")])
+        app.review([decision(app.items()[0], "Открыть")])
         app.call("report", status=1)
         self.assertIn("approval", app.results()[0])
         approved = app.approve()
@@ -106,7 +163,7 @@ class ReviewState(unittest.TestCase):
     def test_resolved_source_requires_fresh_target_review_and_carries_risk(self):
         app = self.app
         app.call("scan", *self.scope)
-        app.record([decision(app.items()[0], "Открыть")])
+        app.review([decision(app.items()[0], "Открыть")])
         app.call("report", status=1)
         old = app.approve()
         ux = (*self.scope, "--mode", "ux-review")
@@ -114,12 +171,12 @@ class ReviewState(unittest.TestCase):
         app.record([hold(app.items()[0])])
         app.call("scan", *ux, "--recheck", status=1)
         app.record([decision(app.items()[0], review="self")], status=2)
-        app.record([dict(decision(app.items()[0]), risk="high")])
+        app.review([dict(decision(app.items()[0]), risk="high")])
         app.call("scan", *self.scope)
         row, = app.items()
         self.assertEqual(row["context"]["risk"], "high")
         app.call("apply", old, "--confirm", status=2)
-        app.record([dict(decision(row, "Открыть"), risk="high")])
+        app.review([dict(decision(row, "Открыть"), risk="high")])
         app.call("report", status=1)
         updated = app.approve()
         app.call("apply", updated, "--confirm")
@@ -130,9 +187,9 @@ class ReviewState(unittest.TestCase):
         scope = (*self.scope, "--depth", "full")
         ux = (*scope, "--mode", "ux-review")
         app.call("scan", *ux)
-        app.record([dict(decision(app.items()[0]), risk="high")])
+        app.review([dict(decision(app.items()[0]), risk="high")])
         app.call("scan", *scope)
-        app.record([dict(decision(app.items()[0], "Открыть"), risk="high")])
+        app.review([dict(decision(app.items()[0], "Открыть"), risk="high")])
         app.call("report", status=1)
         selection = app.approve()
         before = self.target.read_bytes()
@@ -151,7 +208,7 @@ class ReviewState(unittest.TestCase):
         app.call("scan", *ux)
         row, = app.items()
         self.assertEqual(row["context"]["risk"], "high")
-        app.record([dict(decision(row), risk="high")])
+        app.review([dict(decision(row), risk="high")])
         app.call("scan", *scope)
         self.assertEqual(len(app.items()), 1)
         app.call("apply", selection, "--confirm", status=2)
@@ -160,7 +217,7 @@ class ReviewState(unittest.TestCase):
     def test_reopened_source_blocks_only_its_key_even_without_a_previous_ux_record(self):
         app = self.app
         app.call("scan", "--source", "en", "--depth", "full")
-        app.record([decision(r) for r in app.items()])
+        app.review([decision(r) for r in app.items()])
         app.call("scan", *self.scope, "--mode", "ux-review", "--recheck")
         app.call("scan", "--source", "en", "--depth", "full", status=1)
         self.assertEqual({r["key"]: r["status"] for r in app.results()},
@@ -170,7 +227,7 @@ class ReviewState(unittest.TestCase):
         app = self.app
         scope = (*self.scope, "--depth", "full")
         app.call("scan", *scope, "--mode", "translate")
-        app.record([decision(app.items()[0], "Открыть")])
+        app.review([decision(app.items()[0], "Открыть")])
         counts = app.call("report", status=1)["counts"]["ru"]
         self.assertEqual((counts["independent"], counts["reviewed"], counts["unconfirmed"]), (0, 0, 1))
         self.assertEqual((counts["reviewed_proposals"], counts["independent_proposals"]), (1, 1))
@@ -181,7 +238,7 @@ class ReviewState(unittest.TestCase):
         shipped, = app.call("packet", "--blind")["items"]
         self.assertEqual(shipped["candidate"], "Открыто")
         self.assertNotIn("Открыть", str(shipped))
-        app.record([decision(app.items()[0], "Открыть")])
+        app.review([decision(app.items()[0], "Открыть")])
         app.call("scan", *scope, status=1)
         self.assertEqual(app.items(), [])
         result = app.call("apply", app.approve(), "--confirm")
@@ -194,11 +251,11 @@ class ReviewState(unittest.TestCase):
         app.call("scan", *self.scope, status=1)
         self.assertEqual(app.call("packet", "--blind")["items"], [])
         row, = app.items()
-        app.record([decision(row)], status=2)
-        app.record([decision(row, "\u200d")], status=2)
+        self.assertIn("defective or missing", app.record([decision(row)], status=2))
+        self.assertIn("distinct proposed text", app.record([decision(row, "\u200d")], status=2))
         self.source.write_text('"doc.open" = "";')
         app.call("scan", *self.scope, status=1)
-        app.record([decision(app.items()[0], "Открыть")], status=2)
+        self.assertIn("Resolve source", app.record([decision(app.items()[0], "Открыть")], status=2))
 
     def test_missing_xml_definition_is_reported_before_approval(self):
         app = self.app
@@ -206,7 +263,7 @@ class ReviewState(unittest.TestCase):
         app.call("scan", *self.scope, status=1)
         row, = app.items()
         self.assertIn("native-authoring", {f["category"] for f in row["checks"]})
-        app.record([decision(row, "Открыть")], status=2)
+        self.assertIn("native authoring", app.record([decision(row, "Открыть")], status=2))
         app.record([hold(row)])
 
     def test_substitution_branches_follow_both_wrappers(self):
@@ -221,15 +278,15 @@ class ReviewState(unittest.TestCase):
         proposed = app.call("packet", "--candidates", app.write("drafts.json", drafts))["items"]
         self.assertEqual(proposed[1]["candidate_wrapper"], proposed[0]["candidate"])
         isolated = app.call("packet", "--candidates", app.write("drafts.json", drafts[1:]))["items"]
-        self.assertIsNone(isolated[0]["candidate_wrapper"])
-        app.record([decision(r) for r in app.items()])
+        self.assertEqual(isolated[0]["candidate_wrapper"], shipped[0]["candidate"])
+        app.review([decision(r) for r in app.items()])
         for before, after in (("has", "found"), ("für", "von")):
             path.write_text(path.read_text().replace(before, after))
             app.call("scan", *scope)
             rows = app.items()
             self.assertEqual(len(rows), 3)
             self.assertIn("found", rows[1]["source_wrapper"])
-            app.record([decision(r) for r in rows])
+            app.review([decision(r) for r in rows])
         path.write_text(path.read_text().replace("%lld photos", "%lld albums").replace("%lld Fotos", "%lld Alben"))
         app.call("scan", *scope)
         self.assertIn([], [r["variant"] for r in app.items()])
@@ -255,16 +312,17 @@ class ReviewState(unittest.TestCase):
         original = path.read_bytes()
         wrapper, one, other = app.items()
         drafts = [decision(wrapper, "%#@files@ löschen"), decision(one, "Eine Datei")]
-        shown = app.call("packet", "--candidates", app.write("drafts.json", drafts))["items"]
+        inputs = drafts + [decision(other, other["current"])]
+        shown = app.call("packet", "--candidates", app.write("drafts.json", inputs))["items"]
         self.assertEqual(shown[1]["candidate_wrapper"], drafts[0]["proposed"])
         # A partial record, followed by a rescan, retains the projected wrapper.
         app.call("scan", *scope)
-        app.record([decision(one, "Die Datei")], status=2)
-        app.record(drafts[1:])
+        app.review([decision(one, "Die Datei")], issued=shown, status=2)
+        app.review(drafts[1:], issued=shown)
         app.call("report", status=1)
         app.call("apply", app.approve(), "--confirm", status=2)
         self.assertEqual(path.read_bytes(), original)
-        app.record([decision(other), drafts[0]])
+        app.review([decision(other), drafts[0]], issued=shown)
         app.call("report", status=1)
         selected = json.loads(app.approve().read_text())
         self.assertEqual(len(selected), 2)
@@ -284,23 +342,23 @@ class ReviewState(unittest.TestCase):
         wrapper, = app.items()
         for batch in ("2", "3"):
             form, = app.call("packet", "--batch", batch)["items"]
-            app.record([decision(form)])
+            app.review([decision(form)], batch=batch)
         updated = "Endgültiges Löschen von %#@files@"
-        app.record([decision(wrapper, updated)])
+        app.review([decision(wrapper, updated)])
         app.call("report", status=1)
         failure = app.call("apply", app.approve(), "--confirm", status=2)
         self.assertIn("--recheck", failure)
         self.assertEqual(path.read_bytes(), original)
 
         app.call("scan", *scope, "--recheck", status=1)
-        app.record([decision(app.items()[0], updated)])
+        app.review([decision(app.items()[0], updated)])
         app.call("scan", *scope, status=1)
         for _ in range(2):
             row, = app.items()
             draft = app.write("draft.json", [decision(row, row["current"])])
             candidate, = app.call("packet", "--candidates", draft)["items"]
             self.assertEqual(candidate["candidate_wrapper"], updated)
-            app.record([decision(row)])
+            app.review([decision(row)], issued=[candidate])
         app.call("report", status=1)
         approved = app.approve()
         self.assertEqual(len(json.loads(approved.read_text())), 1)
@@ -316,8 +374,11 @@ class ReviewState(unittest.TestCase):
         original = path.read_bytes()
         wrapper, one, other = app.items()
         draft = [decision(wrapper, "%#@files@ löschen"), decision(one, "Eine Datei")]
-        app.call("packet", "--candidates", app.write("draft.json", draft))
-        app.record([decision(wrapper, "Löschen der %#@files@"), draft[1], decision(other)])
+        shown = app.call("packet", "--candidates", app.write("draft.json", draft))["items"]
+        changed = decision(wrapper, "Löschen der %#@files@")
+        app.review([changed, draft[1]], issued=shown, status=2)
+        app.review(draft[1:], issued=shown)
+        app.review([changed, decision(other)])
         app.call("report", status=1)
         app.call("apply", app.approve(), "--confirm", status=2)
         self.assertEqual(path.read_bytes(), original)
@@ -326,19 +387,21 @@ class ReviewState(unittest.TestCase):
         app = self.app
         path, scope = self.substitution_fixture()
         original = path.read_bytes()
-        app.call("packet", "--blind")
+        blind = app.call("packet", "--blind")["items"]
         wrapper, one, other = app.items()
         updated = "Endgültiges Löschen von %#@files@"
-        app.record([decision(wrapper, updated), decision(one), decision(other)])
+        app.review([decision(wrapper, updated), decision(one), decision(other)], issued=blind, status=2)
+        app.review([decision(one), decision(other)], issued=blind)
+        app.review([decision(wrapper, updated)])
         app.call("report", status=1)
         app.call("apply", app.approve(), "--confirm", status=2)
         self.assertEqual(path.read_bytes(), original)
         app.call("scan", *scope, "--recheck", status=1)
         wrapper, one, other = app.items()
         drafts = [decision(wrapper, updated), decision(one, one["current"]), decision(other, other["current"])]
-        app.call("packet", "--candidates", app.write("draft.json", drafts))
-        app.record([decision(wrapper), decision(one), decision(other)], status=2)
-        app.record([decision(wrapper, updated), decision(one), decision(other)])
+        issued = app.call("packet", "--candidates", app.write("draft.json", drafts))["items"]
+        app.review([decision(wrapper), decision(one), decision(other)], issued=issued, status=2)
+        app.review([decision(wrapper, updated), decision(one), decision(other)], issued=issued)
         app.call("report", status=1)
         result = app.call("apply", app.approve(), "--confirm")
         self.assertEqual(result["gate"], "technical-and-linguistic-checks-passed")
@@ -362,7 +425,7 @@ class ReviewState(unittest.TestCase):
             "check": "missing", "reason": "Not shipped"
         }]})
         app.call("scan", *self.scope, "--target", "fr", "--target", "ru", "--depth", "full")
-        app.record([decision(app.items()[0])])
+        app.review([decision(app.items()[0])])
         self.assertEqual(app.call("report")["gate"], "incomplete")
         self.assertIn("no reviewable units for fr", (app.work / "report.md").read_text())
 
@@ -412,8 +475,8 @@ class ReviewState(unittest.TestCase):
         save = next(row for row in app.items() if row["key"] == "doc.save")
         second = app.call("packet", "--batch", "2")["items"]
         opened = next(row for row in second if row["key"] == "doc.open")
-        app.record([decision(save, "Speichern")])
-        app.record([decision(opened, "Открыть")])
+        app.review([decision(save, "Speichern")])
+        app.review([decision(opened, "Открыть")], batch="2")
         app.call("report", status=1)
         self.assertEqual([r["locale"] for r in app.results() if "approval" in r], ["de", "ru"])
         before = german.read_bytes(), self.target.read_bytes()

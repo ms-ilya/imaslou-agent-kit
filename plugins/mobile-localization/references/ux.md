@@ -82,6 +82,15 @@ or interaction defects. A translation cannot create a recovery path.
 
 ## Check the result on a device when available
 
+Use the explicit `layout_risks` list in report.json. Add sensitive controls and
+short labels with a dash, currency, number, unit or nonbreaking space in
+project context. A small badge may wrap a dash onto a line of its own before
+a three-digit number even with no expansion warning. Test values such as
+1, 2, 5, 11, 21, 115 and the largest supported count. Pair short names with
+long names and short prices with the widest localized price. Include each
+caller of a shared key, the states before and after the action, the
+neighboring controls and the value actually substituted.
+
 Prioritize consequential actions, long labels, nonbreaking spaces and large
 dynamic values. Try a narrow supported screen, large accessibility text,
 representative data and the active locale. Check wrapping, truncation,
@@ -90,6 +99,15 @@ order. Record build, device or simulator, locale, text size, state and observed
 failure. A static image covers only its visible state. Pseudolocalization
 and expansion estimates identify risks. If actual UI or speech was unavailable,
 mark that check unverified. Keep essential qualifiers even when space is tight.
+
+Reuse existing evidence by reference. Keep one observation per tested state in
+the handoff. Capture a new image only when needed to demonstrate a finding. Record the resource, key, variant, locale, exact text or fingerprint,
+build, device or simulator, text size, screen state, sample value and outcome.
+Label each observation as a prediction, a measurement with method and available
+width, or a result observed in the app. A successful build establishes compilation
+for its specified target. Track UI and speech separately. Recheck observations
+after relevant copy, layout or build changes. Never elevate the script's
+`unverified` fields based on a prediction.
 
 The [Apple writing guidance](https://developer.apple.com/design/human-interface-guidelines/writing),
 [VoiceOver guidance](https://developer.apple.com/design/human-interface-guidelines/voiceover)

@@ -33,6 +33,125 @@ class InventoryCoverage(unittest.TestCase):
     def summary(self):
         return json.loads((self.app.work / "report.json").read_text())
 
+    def test_explicit_scope_cannot_alias_paths_bound_to_caller_context(self):
+        app = self.app
+        app.write("Resources/App.xcstrings", catalog({"open": key("Open", "Öffnen")}))
+        app.write("mobile-localization.json", {"context": {"Resources/App.xcstrings#open": {"risk": "high"}}})
+        app.call("scan", "--resource", "Resources", "--resource", "Resources/App.xcstrings")
+        row, = app.items()
+        self.assertEqual(row["context"]["risk"], "high")
+        for alias in ("resources", "Resources/app.xcstrings"):
+            with self.subTest(alias=alias):
+                app.call("scan", "--resource", alias, status=2)
+
+    def test_case_only_rename_invalidates_the_packet_before_review(self):
+        app = self.app
+        original = app.write("Resources/App.xcstrings", catalog({"open": key("Open", "Öffnen")}))
+        app.write("mobile-localization.json", {"context": {"Resources/app.xcstrings#open": {"risk": "high"}}})
+        app.call("scan", "--resource", "Resources")
+        row, = app.items()
+        original.rename(original.with_name("app.xcstrings"))
+        with self.subTest(action="packet"):
+            app.call("packet", status=2)
+        with self.subTest(action="record"):
+            app.record([decision(row, review="self")], status=2)
+        app.call("scan", "--resource", "Resources")
+        self.assertEqual(app.items()[0]["context"]["risk"], "high")
+
+    def test_missing_legacy_target_cannot_reuse_a_differently_cased_locale_directory(self):
+        app = self.app
+        app.write("Resources/en.lproj/App.strings", '"open" = "Open";')
+        other = app.root / "Resources/DE.lproj"
+        other.mkdir()
+        if not (other.parent / "de.lproj").exists():
+            self.skipTest("Requires a case-insensitive filesystem")
+        error = app.call("scan", "--resource", "Resources", "--source", "en", "--target", "de", status=2)
+        self.assertIn("Resources/de.lproj/App.strings", error)
+        self.assertFalse(list(other.iterdir()))
+
+    def test_resource_identity_uses_unicode_spelling_discovered_on_disk(self):
+        app = self.app
+        app.write("Résumé/O\u0308ffnen.xcstrings", catalog({"open": key("Open", "Öffnen")}))
+        name = next(app.root.rglob("*.xcstrings")).relative_to(app.root).as_posix()
+        app.call("scan", "--resource", name)
+        row, = app.items()
+        self.assertEqual(row["file"], name)
+        app.review([decision(row)])
+
+    def test_link_cycle_is_rejected_with_a_path_error_in_both_scopes(self):
+        app = self.app
+        loop = app.root / "Loop.xcstrings"
+        loop.symlink_to(loop.name)
+        for scope in ((), ("--resource", loop.name)):
+            with self.subTest(scope=scope):
+                self.assertIn(loop.name, app.call("scan", *scope, status=2))
+
+    def test_filtered_mixed_table_does_not_require_a_destination_for_unselected_keys(self):
+        app = self.app
+        source = "en.lproj/App.strings"
+        target = "ru.lproj/App.stringsdict"
+        app.write(source, '"close" = "Close"; "days" = "Days: %d";')
+        app.write(target, table(RUSSIAN))
+        scope = ("--resource", source, "--resource", target, "--source", "en")
+        app.call("scan", *scope, "--key", "days")
+        self.assertEqual({(r["file"], r["key"]) for r in app.results()}, {(target, "days")})
+        app.call("scan", *scope, status=2)
+
+    def test_unrepaired_plural_in_another_catalog_stays_blocked_without_stopping_a_selected_write(self):
+        app = self.app
+        selected = app.write("App.xcstrings", catalog({"open": key("Open", "Offen")}))
+        source = {"one": unit("%lld file"), "other": unit("%lld files")}
+        target = {"one": unit("%d Datei"), "other": unit("%lld Dateien")}
+        other = app.write("Other.xcstrings", catalog({"files": {"localizations": {
+            "en": {"variations": {"plural": source}}, "de": {"variations": {"plural": target}}}}}))
+        before = other.read_bytes()
+        app.call("scan", "--mode", "translate", status=1)
+        row, = app.items()
+        app.review([decision(row, "Öffnen")])
+        app.call("report", status=1)
+        selection = app.approve()
+        preview = app.call("apply", selection, "--preview")
+        self.assertEqual([r["file"] for r in preview["changes"]], ["App.xcstrings"])
+        result = app.call("apply", selection, "--confirm", "--expect", preview["selection_digest"], status=1)
+        self.assertEqual(result["written"], ["App.xcstrings"])
+        self.assertEqual(result["axes"]["technical"], "blocked")
+        self.assertEqual(result["examples"][0]["file"], "Other.xcstrings")
+        self.assertIn("Öffnen", selected.read_text())
+        self.assertEqual(other.read_bytes(), before)
+
+    def test_key_exception_changes_only_that_keys_review_rules(self):
+        app = self.app
+        app.write("App.xcstrings", catalog({"plan": key("Pro", "Pro"), "save": key("Save", "Speichern")}))
+        app.call("scan", "--depth", "full")
+        app.review([decision(row) for row in app.items()])
+        app.write("mobile-localization.json", {"exceptions": [
+            dict(file="App.xcstrings", key="plan", locale="de", check="identical", reason="Product name")
+        ]})
+        app.call("scan", "--depth", "full")
+        self.assertEqual([row["key"] for row in app.items()], ["plan"])
+        self.assertEqual(self.summary()["rechecks"]["de"], {"rules": 1})
+
+    def test_failed_catalog_is_reported_when_legacy_tables_have_no_source_hint(self):
+        app = self.app
+        app.setup_pair()
+        app.call("scan", "--source", "en")
+        previous = app.items()
+        app.write("App.xcstrings", catalog({"days": {"localizations": {
+            "en": {"variations": {"plural": {"other": unit("Days")}}}}}}))
+        app.write("en.lproj/Info.strings", '"title" = "Title";')
+        error = app.call("scan", "--key", "title", status=2)
+        for detail in ("--source", "App.xcstrings", "Cannot infer numeric plural argument", "en.lproj/Info.strings"):
+            self.assertIn(detail, error)
+        app.call("scan", "--key", "title", "--preview", status=1)
+        preview = json.loads((app.work / "preview-report.json").read_text())
+        self.assertEqual(preview["unchecked_files"], ["App.xcstrings"])
+        invalid, unbound = [e for e in preview["errors"] if e["file"] in ("App.xcstrings", "en.lproj/Info.strings")]
+        self.assertIn("Cannot infer numeric plural argument", invalid["reason"])
+        self.assertEqual((unbound["category"], unbound["file"]), ("missing-source", "en.lproj/Info.strings"))
+        self.assertIn("--source", unbound["reason"])
+        self.assertFalse(preview["pending_batches"])
+        self.assertEqual(app.items(), previous)
+
     def test_existing_protected_values_are_checked_but_never_assigned(self):
         app = self.app
         data = {"close": key("Close", "Schließen"),
@@ -50,7 +169,7 @@ class InventoryCoverage(unittest.TestCase):
         app.call("scan", "--depth", "full", status=1)
         regular, = app.items()
         self.assertEqual(regular["key"], "close")
-        app.record([decision(regular)])
+        app.review([decision(regular)])
         self.assertEqual(app.call("report", status=1)["gate"], "blocked")
         self.assertEqual(path.read_bytes(), before)
         data["plan"] = key("Plan %d", "Plan %d", shouldTranslate=False)
@@ -73,9 +192,9 @@ class InventoryCoverage(unittest.TestCase):
         phone, fallback = app.items()
         self.assertEqual(fallback["variant"], ["device", "other"])
         self.assertEqual(fallback["source"], "Save")
-        app.record([decision(phone)])
+        app.review([decision(phone)])
         self.assertEqual(app.call("report", status=1)["gate"], "blocked")
-        app.record([decision(fallback, "Sichern")])
+        app.review([decision(fallback, "Sichern")])
         app.call("report", status=1)
         result = app.call("apply", app.approve(), "--confirm")
         self.assertEqual(result["gate"], "technical-and-linguistic-checks-passed")
@@ -93,13 +212,13 @@ class InventoryCoverage(unittest.TestCase):
         app.write("App.xcstrings", catalog({"plan": key("Pro costs €39.99 a year", good)}))
         app.call("scan")
         row, = app.items()
-        app.record([decision(row)])
+        app.review([decision(row)])
         for wrong in ("pro kostet 39,99 € pro Jahr", "Pro Pro kostet 39,99 € pro Jahr"):
             app.write("App.xcstrings", catalog({"plan": key("Pro costs €39.99 a year", wrong)}))
             app.call("scan", status=1)
             row, = app.items()
             self.assertIn("locked-term", {f["category"] for f in row["checks"]})
-            app.record([dict(decision(row, good), category="terminology")])
+            app.review([dict(decision(row, good), category="terminology")])
             self.assertEqual(app.call("report", status=1)["blockers"], 1)
 
     def test_plain_source_maps_to_existing_plural_table_and_repairs_only_its_form(self):
@@ -118,7 +237,7 @@ class InventoryCoverage(unittest.TestCase):
         self.assertEqual(wrong["variant"][-1], "few")
         app.call("scan", "--source", "en", "--key", "days", status=1)
         row = next(r for r in app.items() if r["variant"][-1] == "few")
-        app.record([decision(row, "%d дня")])
+        app.review([decision(row, "%d дня")])
         app.call("report", status=1)
         self.assertEqual(app.call("apply", app.approve(), "--confirm")["applied"], 1)
         self.assertEqual(dst.read_text(), table(RUSSIAN))
@@ -153,7 +272,7 @@ class InventoryCoverage(unittest.TestCase):
         app.write("de.lproj/Other.strings", '"title" = "Titel";')
         scope = ("--source", "en", "--target", "de", "--key", "done", "--depth", "full")
         app.call("scan", *scope)
-        app.record([decision(app.items()[0], "Fertig")])
+        app.review([decision(app.items()[0], "Fertig")])
         app.call("report", status=1)
         result = app.call("apply", app.approve(), "--confirm")
         self.assertEqual(result["counts"]["de"]["applied"], 1)
@@ -229,7 +348,7 @@ class InventoryCoverage(unittest.TestCase):
         scope = ("--source", "en", "--depth", "full", "--key", "remove")
         targets = (*scope, "--mode", "localize-all", "--target", "fr")
         app.call("scan", *targets)
-        app.record([dict(decision(app.items()[0], "Retirer"), risk="high")])
+        app.review([dict(decision(app.items()[0], "Retirer"), risk="high")])
         app.call("report", status=1)
         self.assertIn("approval", app.results()[0])
         old = app.approve()
@@ -260,7 +379,7 @@ class InventoryCoverage(unittest.TestCase):
         app = self.app
         app.write("App.xcstrings", catalog({"Download file": {}}))
         app.call("scan", "--target", "ru", status=1)
-        app.record([decision(app.items()[0], "Скачать файл")])
+        app.review([decision(app.items()[0], "Скачать файл")])
         self.assertEqual(app.call("report", status=1)["blockers"], 1)
         row, = app.results()
         self.assertEqual([f["category"] for f in row["findings"]], ["missing"])

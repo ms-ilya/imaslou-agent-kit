@@ -1,0 +1,34 @@
+{
+  "sourceLanguage": "ru",
+  "version": "1.0",
+  "strings": {
+    "title": {
+      "localizations": {
+        "ru": {"stringUnit": {"state": "translated", "value": "Кошелёк"}},
+        "en": {"stringUnit": {"state": "translated", "value": "Wallet"}}
+      }
+    },
+    "coins": {
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {"stringUnit": {"state": "translated", "value": "%(count)lld монета"}},
+              "few": {"stringUnit": {"state": "translated", "value": "%(count)lld монеты"}},
+              "many": {"stringUnit": {"state": "translated", "value": "%(count)lld монет"}},
+              "other": {"stringUnit": {"state": "translated", "value": "%(count)lld монеты"}}
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {"stringUnit": {"state": "translated", "value": "%(count)lld coin"}},
+              "other": {"stringUnit": {"state": "translated", "value": "%(count)lld coins"}}
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -87,15 +87,15 @@ Individual stage commands for debugging, partial re-runs, or splitting across se
 
 #### [mobile-localization](./plugins/mobile-localization)
 
-Review iOS copy, translate new strings and audit existing translations in Russian, US English, German, French, Spanish (Spain) and Brazilian Portuguese. Works with Xcode string catalogs (`.xcstrings`) and `.strings` and `.stringsdict` tables in `.lproj` folders.
+Review iOS copy, translate new strings and audit existing translations in Russian, US English, German, French, Spanish (Spain) and Brazilian Portuguese. The plugin checks Xcode string catalogs (`.xcstrings`) and legacy `.strings` and `.stringsdict` tables, including named arguments and plural forms.
 
 | Task | Claude Code | Codex |
 |---|---|---|
-| Check Russian resources and preview text expansion | `/mobile-localization:validate ./App --source en --target ru --pseudo` | `$mobile-localization:validate ./App --source en --target ru --pseudo` |
+| Preview Russian text expansion without interrupting a review | `/mobile-localization:validate ./App --source en --target ru --pseudo --preview` | `$mobile-localization:validate ./App --source en --target ru --pseudo --preview` |
 | Audit existing translations with independent reviewers | `/mobile-localization:audit ./App --depth full` | `$mobile-localization:audit ./App --depth full` |
-| Review the source and propose French translations | `/mobile-localization:localize-all ./App --target fr` | `$mobile-localization:localize-all ./App --target fr` |
+| Review the source and propose French translations for one folder | `/mobile-localization:localize-all ./App --resource Resources --target fr` | `$mobile-localization:localize-all ./App --resource Resources --target fr` |
 
-Review the summary in `./App/.mobile-localization/report.md`. Repeat the same request to resume. Only `apply` writes approved translations to app resources. See the [plugin guide](./plugins/mobile-localization/README.md) for all six commands, supported formats and approval steps.
+Open `./App/.mobile-localization/validate-report.md` for the preview or `report.md` in the same folder for the active review. Only `apply` writes explicitly approved translations. See the [six skills and examples](./plugins/mobile-localization/README.md#choose-a-task) and [how to resume or combine reviews](./plugins/mobile-localization/README.md#resume-or-combine-reviews).
 
 ---
 

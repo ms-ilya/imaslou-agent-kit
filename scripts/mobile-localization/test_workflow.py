@@ -47,11 +47,11 @@ class Workflow(unittest.TestCase):
         path.write_text(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False))
         return path
 
-    def call(self, cmd, *args, status=0):
+    def call(self, cmd, *args, status=0, stdin=None):
         env = os.environ.copy()
         env.pop("CLAUDE_PLUGIN_ROOT", None)
         proc = subprocess.run([sys.executable, "-B", self.cli, cmd, self.root, *args], cwd=self.root,
-                              env=env, text=True, capture_output=True)
+                              env=env, text=True, input=stdin, capture_output=True)
         self.assertEqual(proc.returncode, status, proc.stdout + proc.stderr)
         if status == 2:
             self.assertNotIn("Traceback", proc.stderr)
@@ -67,6 +67,17 @@ class Workflow(unittest.TestCase):
     def record(self, entries, status=0):
         return self.call("record", self.write(".mobile-localization/review.json", entries), status=status)
 
+    def review(self, entries, *, batch=None, issued=None, status=0):
+        """Simulate the complete independent handoff for a disposable fixture."""
+        if issued is None:
+            drafts = [dict(e, proposed=e["proposed"] or e["assessed"]) for e in entries]
+            args = ("--batch", batch) if batch else ()
+            path = self.write(".mobile-localization/neutral.json", drafts)
+            issued = self.call("packet", *args, "--candidates", path)["items"]
+        receipts = {item["id"]: item["review_id"] for item in issued}
+        return self.record([dict(e, review_id=receipts[e["id"]], isolation="confirmed")
+                            for e in entries], status=status)
+
     def approve(self):
         return self.write(".mobile-localization/approved.json",
                           [{k: r[k] for k in ("id", "approval")} for r in self.results() if "approval" in r])
@@ -76,16 +87,34 @@ class Workflow(unittest.TestCase):
         target = self.write("ru.lproj/App.strings", '/* Keep me */ "doc.open" = "Открыто";\n"doc.save" = "Сохранить";')
         return source, target
 
+    def test_out_of_range_batch_is_an_input_error(self):
+        self.setup_pair()
+        self.call("scan", "--source", "en")
+        before = self.items()
+        for number in ("0", "-1", str(2 ** 63), str(-(2 ** 63) - 1)):
+            with self.subTest(number=number):
+                self.assertIn("batch", self.call("packet", "--batch", number, status=2))
+        self.assertEqual(self.items(), before)
+
+    def test_project_symlink_loop_is_an_input_error(self):
+        loop = self.root / "Loop"
+        loop.symlink_to(loop.name)
+        proc = subprocess.run([sys.executable, "-B", self.cli, "scan", loop], cwd=self.root,
+                              text=True, capture_output=True)
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("Loop", proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+
     def test_partial_resume_idempotent_apply_and_source_delta(self):
         source, dest = self.setup_pair()
         originals = source.read_bytes(), dest.read_bytes()
         self.call("scan", "--source", "en")
         opened, saved = self.items()
-        self.record([decision(saved)])
+        self.review([decision(saved)])
         self.assertEqual([opened], self.items())
         self.call("scan", "--source", "en")
         self.assertEqual([opened], self.items())
-        self.record([decision(opened, "Открыть")])
+        self.review([decision(opened, "Открыть")])
         self.call("report", status=1)
         self.assertEqual(originals, (source.read_bytes(), dest.read_bytes()))
         selection = self.approve()
@@ -114,7 +143,7 @@ class Workflow(unittest.TestCase):
         for _ in range(2):
             rows = self.items()
             self.assertEqual(len(rows), 1)
-            self.record([decision(rows[0], "Ouvrir")])
+            self.review([decision(rows[0], "Ouvrir")])
         self.call("report", status=1)
         self.call("apply", self.approve(), "--confirm")
         stored = json.loads(path.read_text())["strings"]["Öffnen"]
@@ -127,7 +156,7 @@ class Workflow(unittest.TestCase):
         source, target = self.setup_pair()
         self.call("scan", "--source", "en")
         row = self.items()[0]
-        self.record([decision(row, "Открыть")])
+        self.review([decision(row, "Открыть")])
         self.call("report", status=1)
         selection = self.approve()
         original = target.read_bytes()
@@ -137,7 +166,7 @@ class Workflow(unittest.TestCase):
         self.call("scan", "--source", "en")
         self.call("apply", selection, "--confirm", status=2)
         self.assertEqual(original, target.read_bytes())
-        self.record([decision(self.items()[0], "Открыть")])
+        self.review([decision(self.items()[0], "Открыть")])
         self.call("report", status=1)
         selection = self.approve()
         changed = original + b"\n// Concurrent change"
@@ -154,18 +183,18 @@ class Workflow(unittest.TestCase):
         cfg = {"source": "en", "context": {"doc.open": {"evidence": ["Screen.swift"]}}}
         self.write("mobile-localization.json", cfg)
         self.call("scan")
-        self.record([decision(r) for r in self.items()])
+        self.review([decision(r) for r in self.items()])
         caller.write_text("openSettings()")
         self.call("scan")
         self.assertEqual([r["key"] for r in self.items()], ["doc.open"])
-        self.record([decision(self.items()[0])])
+        self.review([decision(self.items()[0])])
         cfg["glossary"] = [{"id": "save", "source": "Save", "meaning": "Persist", "context": "Editor",
                             "approved": {"ru-RU": "Записать"}, "forbidden": {"ru-RU": ["Сохранить"]}}]
         self.write("mobile-localization.json", cfg)
         self.call("scan", status=1)
         self.assertEqual(len(self.items()), 2)
         self.assertIn("forbidden-term", [f["category"] for f in self.items()[1]["checks"]])
-        self.record([decision(self.items()[0])])
+        self.review([decision(self.items()[0])])
         (package / "references/locales/ru-RU.md").write_text("Revised locale policy")
         self.call("scan", status=1)
         self.assertEqual(len(self.items()), 2)
@@ -174,9 +203,9 @@ class Workflow(unittest.TestCase):
         self.setup_pair()
         self.call("scan", "--source", "en")
         a, b = self.items()
-        self.record([decision(a), dict(decision(b, "Записать"), assessed="Иной текст")], status=2)
+        self.review([decision(a), dict(decision(b, "Записать"), assessed="Иной текст")], status=2)
         self.assertEqual(len(self.items()), 2)
-        self.record([decision(a, "Открыть %@")], status=2)
+        self.assertIn("placeholder", self.record([decision(a, "Открыть %@")], status=2))
         self.record([decision(a, "Открыть", "pending"), dict(decision(b, review="pending"),
                      assessed=None, severity="major", verdict="hold", category="context")])
         self.assertEqual(self.items(), [])
@@ -193,19 +222,19 @@ class Workflow(unittest.TestCase):
         quick = [decision(r) for r in self.items()]
         self.record([decision(r, review="self") for r in self.items()])
         self.call("scan", *args)
-        self.record(quick, status=2)
+        self.assertIn("Stale review fingerprint", self.record(quick, status=2))
         self.assertEqual(len(self.items()), 2)
         self.record([decision(r, review="self") for r in self.items()])
         self.assertEqual(self.call("report")["gate"], "incomplete")
         self.call("scan", *args)
         full = [decision(r) for r in self.items()]
-        self.record(full)
+        self.review(full)
         self.assertEqual(self.call("report")["gate"], "technical-and-linguistic-checks-passed")
         self.call("scan", *args, "--key", "doc.save", "--recheck")
         self.assertEqual([r["key"] for r in self.items()], ["doc.save"])
-        self.record([full[1]], status=2)
+        self.assertIn("Stale review fingerprint", self.record([full[1]], status=2))
         self.call("scan", *args)
-        self.record([full[1]], status=2)
+        self.assertIn("Stale review fingerprint", self.record([full[1]], status=2))
 
     def test_blind_packets_and_independence_on_high_impact_copy(self):
         self.setup_pair()
@@ -222,14 +251,14 @@ class Workflow(unittest.TestCase):
         self.assertEqual(blind[0]["candidate"], "Открыть")
         self.assertEqual(blind[0]["context"], {"screen": "Files"})
         self.assertFalse({"checks", "current", "assessed", "reason", "state", "fingerprint", "reviewer"} & blind[0].keys())
-        self.record([draft], status=2)
-        self.record([dict(draft, risk="high", reviewer="fixture")], status=2)
+        self.assertIn("project risk", self.record([draft], status=2))
+        self.assertIn("distinct author", self.record([dict(draft, risk="high", reviewer="fixture")], status=2))
         self.record([dict(decision(row, "Открыть", "self"), risk="high")])
         self.call("report", status=1)
         self.assertNotIn("approval", self.results()[0])
         self.call("scan", status=1)
-        self.record([dict(draft, risk="high")], status=2)
-        self.record([dict(draft, risk="high", fingerprint=self.items()[0]["fingerprint"])])
+        self.assertIn("Stale review fingerprint", self.record([dict(draft, risk="high")], status=2))
+        self.review([dict(draft, risk="high", fingerprint=self.items()[0]["fingerprint"])])
         self.call("report", status=1)
         self.assertIn("approval", self.results()[0])
 
@@ -240,10 +269,10 @@ class Workflow(unittest.TestCase):
         self.write("mobile-localization.json", {
             "source": "en", "context": {"doc.open": {"evidence": ["Caller.swift"]}}})
         self.call("scan")
-        self.record([decision(self.items()[0], "Öffnen")])
+        self.review([decision(self.items()[0], "Öffnen")])
         russian = self.call("packet", "--batch", "2")["items"][0]
         self.assertEqual((russian["locale"], russian["key"]), ("ru", "doc.open"))
-        self.record([decision(russian, "Открыть")])
+        self.review([decision(russian, "Открыть")], batch="2")
         self.call("report", status=1)
         selection = self.approve()
         self.assertEqual(len(json.loads(selection.read_text())), 2)
@@ -295,7 +324,7 @@ class Workflow(unittest.TestCase):
         self.call("scan", "--source", "en", "--target", "../de", status=2)
         self.call("scan", "--source", "en", "--mode", "ux-review")
         self.assertEqual(self.items()[0]["current"], "Open")
-        self.record([decision(self.items()[0], "Open file")])
+        self.review([decision(self.items()[0], "Open file")])
         self.call("report", status=1)
         self.assertFalse(any("approval" in row for row in self.results()))
         (self.root / "en.lproj/Link.strings").symlink_to(b)
@@ -314,7 +343,7 @@ class Workflow(unittest.TestCase):
         rows = self.items()
         self.assertEqual({r["variant"][-1] for r in rows}, {"few", "one", "many", "other"})
         self.assertEqual([r["variant"][-1] for r in rows if r["current"] is None], ["few", "many"])
-        self.record([decision(r, "%d файла" if r["variant"][-1] == "few" else "%d файлов")
+        self.review([decision(r, "%d файла" if r["variant"][-1] == "few" else "%d файлов")
                      for r in rows if r["current"] is None])
         self.call("report", status=1)
         selection = self.approve()
@@ -335,7 +364,7 @@ class Workflow(unittest.TestCase):
         self.call("scan")
         one = next(row for row in self.items() if row["variant"][-1] == "one")
         self.assertEqual(one["plural_siblings"]["other"], "%d files left")
-        self.record([decision(one, "Остался %d файл")])
+        self.review([decision(one, "Остался %d файл")])
         self.call("report", status=1)
         self.call("apply", self.approve(), "--confirm")
         self.assertEqual(len(self.items()), 3)
@@ -345,7 +374,7 @@ class Workflow(unittest.TestCase):
         english_rows = self.items()
         self.assertEqual(len(english_rows), 2)
         self.assertEqual(english_rows[0]["plural_siblings"]["few"], "Осталось %d файла")
-        self.record([decision(r) for r in english_rows])
+        self.review([decision(r) for r in english_rows])
         russian["few"] = unit("Ещё %d файла")
         self.write("App.xcstrings", catalog(entry, "ru"))
         self.call("scan")
@@ -362,8 +391,8 @@ class Workflow(unittest.TestCase):
         self.call("scan", "--depth", "full", status=1)
         first = self.items()[0]
         self.assertTrue(any(f["severity"] == "blocker" for f in first["checks"]))
-        self.record([decision(first, "%2$lld Datei")], status=2)
-        self.record([decision(first, "%lld Datei")])
+        self.assertIn("Invalid proposal", self.record([decision(first, "%2$lld Datei")], status=2))
+        self.review([decision(first, "%lld Datei")])
         target["variations"]["plural"]["one"] = unit("Eine Datei")
         del source["variations"]["plural"]["one"]
         self.write("App.xcstrings", catalog(entry))
@@ -385,8 +414,8 @@ class Workflow(unittest.TestCase):
         self.call("scan", status=1)
         self.assertEqual([f["category"] for row in self.results() for f in row["findings"]],
                          ["locked-term", "locked-term"])
-        self.record([decision(self.items()[0], "Installer Orbit")], status=2)
-        self.record([decision(self.items()[0], "Installer ORBIT")])
+        self.assertIn("locked-term", self.record([decision(self.items()[0], "Installer Orbit")], status=2))
+        self.review([decision(self.items()[0], "Installer ORBIT")])
 
     def test_batch_boundaries_and_screen_grouping(self):
         entries = {f"{screen}.{i:03d}": {"localizations": {"en": unit("Title"), "de": unit("Titel")}}

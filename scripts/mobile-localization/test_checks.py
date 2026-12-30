@@ -52,6 +52,28 @@ class FormatTests(unittest.TestCase):
         self.assertFalse(blockers("10% and 20%", "10% e 20%", "pt-BR"))
         self.assertIn("placeholder", blockers("Sensor 1 % e mV", "Sensor 1 % f mV"))
 
+    def test_spaced_percentages_with_one_letter_connectors(self):
+        for source, target, locale in (
+            ("From 40% to 20%", "De 40 % a 20 %", "es-ES"),
+            ("Reduced by 40% and 20%", "Reduzido em 40 % e 20 %", "pt-BR"),
+            ("40% or 20%", "40\u00a0% o 20\u202f%", "es-ES"),
+        ):
+            for catalog in (True, False):
+                with self.subTest(target=target, catalog=catalog):
+                    self.assertFalse(blockers(source, target, locale, catalog=catalog))
+                    changed = target.replace("20", "25")
+                    self.assertIn("number", blockers(source, changed, locale, catalog=catalog))
+                    self.assertTrue(blockers(source, target[:-1], locale, catalog=catalog))
+
+    def test_one_letter_conversions_before_values_and_format_escapes(self):
+        for kind in ("a", "e", "o"):
+            self.assertFalse(blockers(f"Sensor 1% {kind} 20%%", f"Sensor 1%1$ {kind} 20%%"))
+            for tail in ("20 mV", "20%%", "20%lld", "20%(count)lld", "20% d"):
+                with self.subTest(kind=kind, tail=tail):
+                    source = f"Sensor 1 % {kind} {tail}"
+                    self.assertFalse(blockers(source, source, catalog=True))
+                    self.assertIn("placeholder", blockers(source, f"Sensor 1 % f {tail}", catalog=True))
+
     def test_literal_percent_in_a_formatted_sentence_must_be_escaped(self):
         source = "20% discount on day %d"
         target = "20% Rabatt am Tag %d"
@@ -368,7 +390,7 @@ class NumericWorkflow(unittest.TestCase):
         bad = dict(decision(price, "Всего 99 USD в месяц"), risk="high")
         self.assertIn("number", app.record([bad], status=2))
         self.assertIn("placeholder", app.record([decision(sensor, "Датчик 1 % ld °C")], status=2))
-        app.record([dict(decision(price, "Всего 0,99 USD в месяц"), risk="high"),
+        app.review([dict(decision(price, "Всего 0,99 USD в месяц"), risk="high"),
                     decision(sensor, "Датчик 1 % d °C")])
         app.call("report", status=1)
         self.assertEqual(app.call("apply", app.approve(), "--confirm")["applied"], 2)

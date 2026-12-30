@@ -31,11 +31,17 @@ class Package(unittest.TestCase):
         self.assertEqual({p.stem for p in (PLUGIN / "references/locales").glob("*.md")}, LOCALES)
         for skill in SKILLS:
             path = PLUGIN / "skills" / skill
-            grants = (path / "SKILL.md").read_text().split("---", 2)[1]
+            _, grants, body = (path / "SKILL.md").read_text().split("---", 2)
+            self.assertIn("commands.md#task-lifecycle", body)
+            self.assertNotIn("  - Write\n", grants)
             self.assertEqual("localize.py apply " in grants, skill == "apply")
+            self.assertEqual("localize.py import " in grants, skill == "localize-all")
+            self.assertEqual("localize.py export " in grants, skill in {"localize-all", "audit", "translate"})
             self.assertNotIn("  - Bash\n", grants)
             self.assertTrue((path / "agents/openai.yaml").is_file())
         self.assertFalse((PLUGIN / "hooks").exists())
+        for role in (PLUGIN / "agents").glob("*.md"):
+            self.assertIn("\ntools: Read\n", role.read_text().split("---", 2)[1])
 
     def test_editorial_fixture_reaches_six_regional_profiles(self):
         # This verifies the actual agent inputs. Linguistic outcomes need a blind run.

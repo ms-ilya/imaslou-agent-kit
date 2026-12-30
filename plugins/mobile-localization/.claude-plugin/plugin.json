@@ -1,6 +1,6 @@
 {
   "name": "mobile-localization",
-  "description": "Review mobile UX copy, translate iOS resources and independently check existing translations. Resume by key and locale, validate offline and apply only selected, reviewed edits.",
+  "description": "Review iOS copy, coordinate translations and compare reviewed results across locales. Validate Apple resources offline, preview exact edits and apply only approved selections.",
   "version": "1.0.0",
   "author": {"name": "Ilya Maslau"},
   "repository": "https://github.com/ms-ilya/imaslou-agent-kit",

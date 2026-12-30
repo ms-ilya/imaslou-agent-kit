@@ -18,6 +18,16 @@ CATEGORIES = {"zero", "one", "two", "few", "many", "other"}
 SUPPORTED_DEVICES = {"iphone", "ipad", "ipod", "mac", "appletv", "applewatch", "applevision", "other"}
 
 
+class CatalogError(ValueError):
+    """A malformed localization invalidates coverage of the whole catalog."""
+
+    def __init__(self, locale, key, variant, reason):
+        self.locale, self.key, self.variant = locale, key, variant
+        self.reason = reason
+        location = " / ".join((locale, key, *variant))
+        super().__init__(f"{location}: {reason}")
+
+
 @dataclass(frozen=True)
 class Leaf:
     """One localizable value with its source and formatting constraints."""
@@ -56,7 +66,7 @@ def _references(text, names, declared=None):
     _require(found == set(names), f"Substitution references {sorted(found)} do not match {sorted(names)}")
     if not found or found == set(declared or {}):
         return declared or {}
-    positions = checks.substitution_arguments(text, declared)
+    positions = checks.substitution_arguments(text, declared, catalog=declared is not None)
     _require(found == positions.keys(), f"Cannot determine substitution arguments for {sorted(found)}")
     return positions
 
@@ -69,8 +79,8 @@ def _encoding(raw):
     return b"", "utf-8"
 
 
-def parse(path: Path, raw: bytes):
-    """Parse bytes without reading the path. Reject unsupported and ambiguous input."""
+def parse(path: Path, raw: bytes, *, allow_format_repairs=False):
+    """Parse bytes without reading the path. Inventory can expose conflicting formats for repair."""
     bom, encoding = _encoding(raw)
     text = raw[len(bom):].decode(encoding)
     if path.suffix == ".xcstrings":
@@ -92,6 +102,8 @@ def parse(path: Path, raw: bytes):
         doc.read()
     except (RecursionError, expat.ExpatError) as exc:
         raise ValueError(f"Invalid {path}: {exc}") from exc
+    if kind is _Catalog and doc.format_conflicts and not allow_format_repairs:
+        raise next(iter(doc.format_conflicts.values()))
     return doc
 
 
@@ -431,9 +443,9 @@ def _count_arguments(node, variant=()):
     if devices:
         node = devices.get(variant[1] if variant else "other", devices.get("other", {}))
     if "stringUnit" in node:
-        return [checks.numeric_arguments(node["stringUnit"]["value"])]
+        return {None: checks.numeric_arguments(node["stringUnit"]["value"], catalog=True)}
     cases = node.get("variations", {}).get("plural", {})
-    return [checks.numeric_arguments(case["stringUnit"]["value"]) for case in cases.values()]
+    return {name: checks.numeric_arguments(case["stringUnit"]["value"], catalog=True) for name, case in cases.items()}
 
 
 class _Catalog(_Document):
@@ -443,6 +455,7 @@ class _Catalog(_Document):
 
     def read(self):
         self.data, self.ends, self.values = _catalog_json(self.text)
+        self.format_conflicts = {}
         self.source_language = _language(self.data.get("sourceLanguage"))
         _require(self.data.get("version") == "1.0", "Expected string catalog version 1.0")
         strings = _object(self.data.get("strings"), "catalog strings")
@@ -469,48 +482,108 @@ class _Catalog(_Document):
             if self.source_language in locales:
                 self.collect(self.source_language, key, (), locales[self.source_language], info)
             else:
+                if reason := checks.catalog_binding_error(key):
+                    self.format_conflict(self.source_language, key, (), info, reason)
                 self.add((self.source_language, key, ()), Leaf(key, implicit=True, **info), None)
             for locale, node in locales.items():
                 if locale != self.source_language:
                     self.collect(_language(locale), key, (), node, info)
 
-    def collect(self, locale, key, variant, node, info):
-        _object(node, f"{locale} / {key}")
+    def collect(self, locale, key, variant, node, info, related=None):
+        try:
+            self._collect(locale, key, variant, node, info, related)
+        except CatalogError:
+            raise
+        except ValueError as exc:
+            raise CatalogError(locale, key, variant, str(exc)) from exc
+
+    def format_conflict(self, locale, key, variant, info, reason):
+        error = CatalogError(locale, key, variant, reason)
+        if info["stale"] or not info["translatable"]:
+            raise error  # Protected keys may have no review rows at all.
+        self.format_conflicts.setdefault((locale, key, variant), error)
+
+    def check_bindings(self, locale, key, variant, info, child, related):
+        text = child["stringUnit"]["value"]
+        index = info.get("arg_num")
+        for _, _, reason in checks.check_plural_source(text, None, index, catalog=True, siblings=related):
+            self.format_conflict(locale, key, variant, info, reason)
+        related.append((text, index, None))
+
+    def _collect(self, locale, key, variant, node, info, related):
+        _object(node, "localization")
         _require(("stringUnit" in node) != ("variations" in node),
-                 f"Expected a string unit or variations at {locale} / {key} {variant!r}")
+                 "Expected a string unit or variations")
         if "variations" in node:
             _require("plural" not in variant[::2] and variant != ("device", "other"),
-                     f"Cannot further vary a plural case or device fallback at {locale} / {key} {variant!r}")
+                     "Cannot further vary a plural case or device fallback")
             variations = _object(node["variations"], "variations")
             _require(len(variations) == 1 and "substitutions" not in node, "Unsupported variation shape")
             dimension, cases = next(iter(variations.items()))
             _require(dimension in ("plural", "device") and dimension not in variant[::2],
                      f"Unsupported variation {dimension!r}")
             _require(_object(cases, dimension), f"Empty {dimension} variations")
-            for case, child in cases.items():
-                _require(case in (CATEGORIES if dimension == "plural" else SUPPORTED_DEVICES),
-                         f"Unsupported {dimension} case {case!r}")
-                self.collect(locale, key, variant + (dimension, case), child, info)
-            if dimension == "plural" and not info.get("value_type"):
-                location = f"{locale} / {key} {variant!r}"
+            # Device-specific text and any nested plurals share the fallback's
+            # Swift arguments. Check the fallback first regardless of JSON order.
+            if related is None:
+                related = []
+            order = sorted(cases, key=lambda k: (k != "other", k))
+            for case in (order if dimension == "device" else cases):
+                child = cases[case]
+                path = variant + (dimension, case)
+                if case not in (CATEGORIES if dimension == "plural" else SUPPORTED_DEVICES):
+                    raise CatalogError(locale, key, path, f"Unsupported {dimension} case {case!r}")
+                self.collect(locale, key, path, child, info, related)
+                if dimension == "device" and "stringUnit" in child:
+                    self.check_bindings(locale, key, path, info, child, related)
+            if dimension != "plural":
+                return
+            group = variant + ("plural",)
+            if declared := info.get("value_type"):
+                # Another slot can legitimately display a different numeric
+                # type. A worded count need not appear in the branch at all.
+                for case, child in cases.items():
+                    actual = checks.displayed_count_type(child["stringUnit"]["value"], info["arg_num"])
+                    if actual and actual != declared:
+                        self.format_conflict(locale, key, group + (case,), info,
+                                             f"Declared %{declared} but found %{actual} at argument {info['arg_num']}")
+            else:
                 counts = _count_arguments(node)
-                if locale != self.source_language and not any(counts):
+                inherited = locale != self.source_language and not any(counts.values())
+                if inherited:
                     source = self.data["strings"][key]["localizations"].get(self.source_language, {})
                     counts = _count_arguments(source, variant)
-                _require(any(counts), f"Cannot infer numeric plural argument at {location}")
-                for args in counts:
-                    _require(len({spec for _, spec in args}) <= 1,
-                             f"Multiple numeric plural formats in one branch at {location}")
-                    _require(variant[:1] == ("substitution",) or len(args) <= 1,
-                             f"Unsupported ambiguous plural argument at {location}. Use a named substitution.")
+                if not any(counts.values()):
+                    raise CatalogError(locale, key, group, "Cannot infer numeric plural argument")
+                formats = {}
+                for case, args in counts.items():
+                    branch = group + (case,) if case else group
+                    if len({spec for _, spec in args}) > 1:
+                        raise CatalogError(locale, key, branch, f"Multiple numeric plural formats: {sorted(args)}")
+                    if variant[:1] != ("substitution",) and len(args) > 1:
+                        raise CatalogError(locale, key, branch, "Unsupported ambiguous plural argument. "
+                                           "Use a named substitution.")
+                    if args:
+                        formats[case] = next(iter(args))[1]
+                # A target can inherit the source type even if a branch
+                # disagrees. Keep the same specifier across this whole group.
+                if not inherited and len(set(formats.values())) > 1:
+                    reference = "other" if "other" in formats else min(formats)
+                    case = min(k for k in formats if formats[k] != formats[reference])
+                    self.format_conflict(locale, key, group + (case,), info,
+                                         f"Multiple numeric plural formats: {formats}")
+            # Symbol generation also needs one name and type for each shared
+            # position, including objects omitted by the numeric reference form.
+            for case in order:
+                self.check_bindings(locale, key, group + (case,), info, cases[case], related)
             return
         unit = _object(node["stringUnit"], "stringUnit")
         state, value = unit.get("state"), unit.get("value")
         _require(isinstance(state, str) and state and isinstance(value, str),
-                 f"Invalid stringUnit state or value for {locale} / {key}")
-        _require("\x00" not in value, f"Unsupported NUL in catalog value for {locale} / {key}")
+                 "Invalid stringUnit state or value")
+        _require("\x00" not in value, "Unsupported NUL in catalog value")
         substitutions = _object(node.get("substitutions", {}), "substitutions")
-        _require(not substitutions or not variant, f"Nested substitution definitions at {locale} / {key}")
+        _require(not substitutions or not variant, "Nested substitution definitions")
         bindings = {}
         for name, child in substitutions.items():
             _object(child, name)
@@ -524,10 +597,15 @@ class _Catalog(_Document):
         # Only declared bindings can override a wrapper's implicit numbering.
         # The branches also need the effective positions inferred from its text.
         positions = _references(value, substitutions, bindings)
-        for name, child in substitutions.items():
+        if not variant and (reason := checks.catalog_binding_error(value, bindings)):
+            self.format_conflict(locale, key, variant, info, reason)
+        # All substitutions in a sentence contribute to the same Swift signature.
+        related = [(value, None, bindings)]
+        for name in sorted(substitutions, key=positions.get):
+            child = substitutions[name]
             spec = _value_type(child["formatSpecifier"]) if "formatSpecifier" in child else None
             self.collect(locale, key, variant + ("substitution", name), child,
-                         dict(info, value_type=spec, arg_num=positions[name]))
+                         dict(info, value_type=spec, arg_num=positions[name]), related)
         leaf = Leaf(value, state=state, substitution_args=bindings or None, **info)
         self.add((locale, key, variant), leaf, self.values[id(unit)])
 

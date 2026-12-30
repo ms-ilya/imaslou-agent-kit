@@ -1,7 +1,9 @@
 """Offline checks for decoded Apple strings, plus non-shipping pseudo previews."""
 
 from collections import Counter
+from dataclasses import dataclass, field
 from datetime import date
+from itertools import chain
 import re
 from typing import Optional
 import unicodedata
@@ -22,14 +24,20 @@ def required(locale: str) -> set[str]:
 _INTEGER = r"(?:hh?|ll?|[jztq])?[diouxX]|[DOU]"
 _FLOAT = r"[Ll]?[aAeEfFgG]"
 _NUMERIC = re.compile(f"(?:{_INTEGER}|{_FLOAT})")
-_PRINTF = re.compile(
-    r"%(?:(?P<index>[1-9][0-9]{0,6})\$)?"
+_POSITION = r"%(?:(?P<index>[1-9][0-9]{0,6})\$)?"
+_FORMAT = (
     r"(?P<flags>[-+ 0#']*)"
     r"(?P<width>[1-9][0-9]*|\*(?:(?P<windex>[1-9][0-9]{0,6})\$)?)?"
     r"(?P<precision>\.(?:[0-9]*|\*(?:(?P<pindex>[1-9][0-9]{0,6})\$)?))?"
     rf"(?P<type>{_INTEGER}|{_FLOAT}|l?[cs]|[CS@p])"
 )
-_RULE = re.compile(r"%(?:(?P<index>[1-9][0-9]{0,6})\$)?(?P<type>#@[\w.-]+@)")
+_PRINTF = re.compile(_POSITION + _FORMAT)
+_CATALOG_PRINTF = re.compile(_POSITION + r"(?:\((?P<name>[\w .-]+)\))?" + _FORMAT)
+_CATALOG_NAME = re.compile(_POSITION + r"\(")
+# Only the subset exercised with xcstringstool compile and generate-symbols.
+# %(price)*.2f remains literal. Plain %*.2f can still be consumed by printf.
+_SYMBOL_FORMAT = re.compile(r"[+-]?[0-9]*(?:\.[0-9]+)?(?:l{0,2}[du]|l?f|g|@)")
+_RULE = re.compile(_POSITION + r"(?P<type>#@[\w.-]+@)")
 _NAME = re.compile(r"\{\{[\w.-]+\}\}|[$%]?\{[\w.-]+\}")
 _ICU = re.compile(r"\{\s*[^,{}\s]+\s*,")
 _LINK = re.compile(
@@ -58,6 +66,31 @@ def blank(value):
     """Zero-width formatting and combining marks alone cannot label a control."""
     return not any(not ch.isspace() and unicodedata.category(ch) not in ("Cf", "Cc", "Mn", "Me")
                    for ch in value)
+
+
+def validate_context(context):
+    """Validate opt-in, per-key value constraints before checking any locale."""
+    if "line_breaks" in context:
+        rule = context["line_breaks"]
+        if (not isinstance(rule, dict) or set(rule) != {"kind", "purpose"} or
+                rule["kind"] not in ("required", "layout") or
+                not isinstance(rule["purpose"], str) or blank(rule["purpose"])):
+            raise ValueError("line_breaks needs kind required or layout and a specific purpose")
+    roles = context.get("number_roles", {})
+    if not isinstance(roles, dict):
+        raise ValueError("number_roles must map role IDs to labels by profile")
+    seen = set()
+    for role, labels in roles.items():
+        if not role.strip() or not isinstance(labels, dict) or not labels:
+            raise ValueError(f"Invalid number_roles entry {role!r}")
+        for profile, label in labels.items():
+            if (not re.fullmatch(r"[a-z]{2}-[A-Z]{2}", profile) or
+                    not isinstance(label, str) or blank(label)):
+                raise ValueError(f"Expected a profile and preceding label in number_roles for {role!r}")
+            pair = profile, label.strip().casefold()
+            if pair in seen:
+                raise ValueError(f"Ambiguous number_roles label {label!r} for {profile}")
+            seen.add(pair)
 
 
 def _amounts(text, values, symbols):
@@ -125,22 +158,31 @@ def _literal_percent(text, start):
     """Distinguish a percentage followed by prose from a space-flagged format."""
     if not text[:start].rstrip()[-1:].isdigit():
         return False
-    arg = _PRINTF.match(text, start)
-    if not arg:
-        pos = start + 1
-        return pos == len(text) or text[pos].isspace() or text[pos] in ".+-*"
-    # In "20% off" and "20 % d’économie" the apparent conversion starts
-    # a word. In "Sensor 1 % d °C" Foundation consumes an integer.
-    if not arg["flags"].isspace() or not arg["type"].isalpha() or arg["width"] or arg["precision"]:
-        return False
-    end = arg.end()
-    after = text[end:end + 1]
-    if after.isalpha() or (after in ("'", "’") and text[end + 1:end + 2].isalpha()):
-        return True
-    # A tight percentage can also precede a one-letter article, preposition
-    # or conjunction in the Latin-script profiles, e.g. "10% a year".
-    return (text[start - 1].isdigit() and arg["type"] in ("a", "e", "o")
-            and after.isspace() and text[end:].lstrip()[:1].isalnum())
+    while True:
+        arg = _PRINTF.match(text, start)
+        if not arg:
+            char = text[start + 1:start + 2]
+            return not char or (not char.isalnum() and char not in "%$(#@{")
+        # In "20% off" and "20 % d’économie" the apparent conversion starts
+        # a word. In "Sensor 1 % d °C" Foundation consumes an integer.
+        if (arg["index"] or not arg["flags"].isspace() or not arg["type"].isalpha()
+                or arg["width"] or arg["precision"]):
+            return False
+        end = arg.end()
+        after = text[end:end + 1]
+        if after.isalpha() or (after in ("'", "’") and text[end + 1:end + 2].isalpha()):
+            return True
+        if arg["type"] not in ("to", "a", "e", "o") or not after.isspace():
+            return False
+        # A second literal percentage permits spacing in "40 % a 20 %".
+        # Inspect its sign too, since "20%%" and "20%lld" can be formats.
+        following = text[end:].lstrip()
+        number = _NUMBER.match(following)
+        tail = following[number.end():].lstrip() if number else ""
+        if not tail.startswith("%"):
+            # A tight percentage can also precede prose such as "10% a year".
+            return arg["type"] != "to" and text[start - 1].isdigit() and following[:1].isalnum()
+        start = len(text) - len(tail)
 
 
 def _destination(text, start):
@@ -161,22 +203,47 @@ def _destination(text, start):
     raise ValueError("unclosed link destination")
 
 
+def _label_hint(name):
+    """Approximate common Swift label collisions without changing the catalog binding."""
+    first, *rest = re.split("[ ._-]+", name.strip(" .-"))
+    label = first.lower() if first.isupper() else first[:1].lower() + first[1:]
+    return label + "".join(word.capitalize() if word.isupper() else word[:1].upper() + word[1:] for word in rest)
+
+
+@dataclass(frozen=True)
+class _Argument:
+    """Keep the original token for diagnostics, compare by its effective binding."""
+    number: int
+    kind: str
+    shape: tuple
+    name: Optional[str]
+    raw: str = field(compare=False)
+    span: tuple = field(compare=False)
+
+
+class _BindingConflict(ValueError):
+    """The same Swift parameter has incompatible uses in one catalog string."""
+
+
 class _Message:
-    def __init__(self, text, locale, substitutions=None, counterpart="", *, plural_arg_num=None):
+    def __init__(self, text, locale, substitutions=None, counterpart="", *, plural_arg_num=None, catalog=False):
         self.errors = []
-        self.args = Counter()
+        self.binding_error = None
+        self.warnings = []
+        self.tokens = []
         self.values = []
         self.symbols = []
         self.names = Counter()
         self.markdown = Counter()
         self.tags = []
+        self.text = text
         self.display = text
         self.controls = _CONTROL.findall(text)
         self.entities = Counter(_ENTITY.findall(text))
         self.urls = Counter()
         # URI escapes are distinct from printf arguments, but an embedded
         # %@ still binds an argument and can change the order of later ones.
-        url_spans = []
+        url_spans, ambiguous = [], []
         masked = text
         for match in _LINK.finditer(text):
             url = match.group().rstrip(".,!?:;…")
@@ -195,13 +262,31 @@ class _Message:
                     depth -= 1
             self.urls[url] += 1
             url_spans.append((match.start(), match.start() + len(url)))
-            for escape in re.finditer("%[a-fA-F0-9]{2}", url):
-                directive = _PRINTF.match(url, escape.start())
-                if directive and directive.end() > escape.end() and (
-                        directive.end() == len(url) or not url[directive.end()].isalnum()):
-                    continue  # A complete width directive such as /%02d also consumes a slot.
+            printf = _CATALOG_PRINTF if catalog else _PRINTF
+            for escape in re.finditer("%%|%[a-fA-F0-9]{2}", url):
+                if escape.group() == "%%":
+                    continue  # Leave both signs of %%20 for the format parser.
+                directive = _RULE.match(url, escape.start()) or printf.match(url, escape.start())
+                if directive:
+                    suffix = url[directive.end():directive.end() + 1]
+                    if directive["index"] or (directive.end() > escape.end() and not suffix.isalnum()):
+                        continue  # /%02d and /%10$(amount)lld both consume a slot.
+                    if catalog:
+                        ambiguous.append((match.start() + escape.start(), directive.group()))
                 masked = _hide(masked, match.start() + escape.start(), match.start() + escape.end())
-        self._formats(masked, substitutions, plural_arg_num)
+        if ambiguous:
+            # A static URL may contain %20discount. With another format
+            # argument Xcode also consumes %20d, shifting all later slots.
+            remaining = masked.replace("%%", "  ")
+            if (_RULE.search(remaining) or any(not _literal_percent(remaining, m.start())
+                                               for m in _CATALOG_PRINTF.finditer(remaining))):
+                self.warnings.append(("format-context", "warning", f"URL escape at {ambiguous[0][0]} overlaps "
+                                      "a format. Verify Swift parameters and %% escaping at the caller"))
+                for start, raw in ambiguous:
+                    if _SYMBOL_FORMAT.fullmatch(raw[1:]):
+                        masked = masked[:start] + text[start:start + 3] + masked[start + 3:]
+        self._formats(masked, substitutions, plural_arg_num, catalog)
+        self.args = Counter(self.tokens)
         for start, end in url_spans:
             self.literal = _hide(self.literal, start, end)
         try:
@@ -211,6 +296,7 @@ class _Message:
         literal = self.literal
         for pattern in (_ENTITY, _CONTROL):
             literal = pattern.sub(lambda m: " " * len(m.group()), literal)
+        self.visible = literal
         literal, self.dates = _calendar_dates(literal, locale, counterpart)
         self.identifiers = Counter()
         for match in _IDENTIFIER.finditer(literal):
@@ -247,7 +333,7 @@ class _Message:
         self.currency = Counter(_CURRENCY.findall(literal))
         self.literal = _CURRENCY.sub(lambda m: " " * len(m.group()), literal)
 
-    def _formats(self, text, substitutions, plural_arg_num):
+    def _formats(self, text, substitutions, plural_arg_num, catalog):
         if _ICU.search(text):
             self.errors.append(("unsupported-icu", "ICU MessageFormat requires a separate parser"))
             self.literal = text
@@ -257,8 +343,10 @@ class _Message:
         # wrapper's count slot. Explicit %n$ references remain absolute.
         position = (plural_arg_num or 1) - 1
         types = {}
+        named_slots = {}
+        printf = _CATALOG_PRINTF if catalog else _PRINTF
 
-        def slot(index, kind):
+        def slot(index, kind, name=None):
             nonlocal position
             position += 1
             # Xcode inserts the catalog's argNum for an unnumbered %#@name@.
@@ -266,13 +354,16 @@ class _Message:
             bound = (substitutions or {}).get(kind[2:-1]) if kind.startswith("#@") else None
             if bound is not None:
                 if type(bound) is not int or bound < 1 or (index and int(index) != bound):
-                    raise ValueError(f"{kind} conflicts with catalog argument {bound}")
+                    raise _BindingConflict(f"{kind} conflicts with catalog argument {bound}")
                 number = bound
             else:
                 explicit.add(index is not None)
                 number = int(index) if index is not None else position
-            if types.setdefault(number, kind) != kind:
-                raise ValueError(f"inconsistent types for argument {number}")
+            if types.setdefault(number, (kind, name)) != (kind, name):
+                raise _BindingConflict(f"inconsistent type or name at argument {number}: "
+                                       f"{types[number]!r} vs {(kind, name)!r}")
+            if name and named_slots.setdefault(name, number) != number:
+                raise _BindingConflict(f"catalog name {name!r} bound to both arguments {named_slots[name]} and {number}")
             return number
 
         pos = 0
@@ -293,9 +384,17 @@ class _Message:
                 elif _literal_percent(text, start):
                     self.names["%"] += 1
                     self.symbols.append((start, pos, "%"))
-                elif arg := (_RULE.match(text, start) or _PRINTF.match(text, start)):
+                elif arg := (_RULE.match(text, start) or printf.match(text, start)):
                     fields = arg.groupdict()
                     kind = fields["type"]
+                    name = fields.get("name")
+                    if name and (not re.search(r"\w", name) or
+                                 not _SYMBOL_FORMAT.fullmatch(text[arg.end("name") + 1:arg.end()])):
+                        raise ValueError(f"unsupported named catalog format {arg.group()!r}. Check generated symbols")
+                    if arg.group() == "% to" and text[:start].rstrip()[-1:].isdigit():
+                        self.warnings.append(("percent-context", "warning",
+                                              f"Ambiguous '% to' at {start}. Verify a static label or the caller's "
+                                              "printf argument list and escaping"))
                     if kind == "@" and "#" in fields["flags"]:
                         raise ValueError("malformed Apple substitution")
                     shape = [fields.get("flags", "")]
@@ -304,22 +403,41 @@ class _Message:
                         if "*" in part:
                             part = slot(fields[key[0] + "index"], "d")
                         shape.append(part)
-                    number = slot(fields["index"], kind)
-                    self.args[number, kind, tuple(shape)] += 1
+                    number = slot(fields["index"], kind, name)
+                    self.tokens.append(_Argument(number, kind, tuple(shape), name, arg.group(), arg.span()))
                     pos = arg.end()
                     self.values.append((start, pos, ("arg", number)))
+                elif catalog and _CATALOG_NAME.match(text, start):
+                    raise ValueError("unrecognized named catalog format. Check literal text and generated symbols")
                 elif pos < len(text) and (text[pos].isalnum() or text[pos] in "$*#@.+-"):
-                    raise ValueError(f"unrecognized format at position {start}")
+                    raise ValueError("unrecognized format")
                 else:
                     self.names["%"] += 1
                     self.symbols.append((start, pos, "%"))
                 text = _hide(text, start, pos)
-            if len(explicit) > 1:
-                raise ValueError("mixed positional and implicit arguments")
-            if self.args and self.names["%"]:
-                raise ValueError("Escape literal percent signs as %% in a format string")
         except ValueError as error:
-            self.errors.append(("placeholder", str(error)))
+            reason = f"{error} at position {start} near {text[start:start + 32]!r}"
+            if isinstance(error, _BindingConflict):
+                self.binding_error = reason
+            self.errors.append(("placeholder", reason))
+        if len(explicit) > 1:
+            self.errors.append(("placeholder", "mixed positional and implicit arguments. Number all arguments, "
+                                "including dynamic widths and precisions"))
+        if self.tokens and self.names["%"]:
+            self.errors.append(("placeholder", "Escape literal percent signs as %% in a format string. "
+                                "Confirm the caller's format arguments or static text"))
+        if named_slots and not self.errors:
+            dynamic = any(isinstance(part, int) for token in self.tokens for part in token.shape)
+            if dynamic or (plural_arg_num is None and max(types) != len(types)):
+                self.warnings.append(("format-context", "warning", "Check the generated Swift signature against "
+                                      "the printf caller. Dynamic formats or skipped positions may differ"))
+            if len(named_slots) > 1:
+                labels = {}
+                for name in named_slots:
+                    prior = labels.setdefault(_label_hint(name), name)
+                    if prior != name:
+                        self.warnings.append(("format-context", "warning", "Check generated Swift symbols. "
+                                              f"{prior!r} and {name!r} may produce the same argument label"))
         self.literal = text
 
     def _markup(self, text):
@@ -390,17 +508,30 @@ class _Message:
                    for c in self.literal if not c.isspace() and not unicodedata.combining(c))
 
     def numeric_args(self):
-        return Counter({arg: n for arg, n in self.args.items() if _NUMERIC.fullmatch(arg[1])})
+        return Counter({arg: n for arg, n in self.args.items() if _NUMERIC.fullmatch(arg.kind)})
 
 
-def numeric_arguments(value: str) -> set:
+def catalog_binding_error(value, substitutions=None):
+    """Check unfiltered Swift parameter identities without treating prose as a format error."""
+    if not substitutions and value.count("%") < 2:
+        return None
+    return _Message(value, None, substitutions, catalog=True).binding_error
+
+
+def numeric_arguments(value: str, *, catalog=False) -> set:
     """Return Xcode's count candidates including literal flags, width and precision."""
     # xcstringstool infers a count only with an optional sign, static width
     # and a nonempty precision if present. Other printf flags still bind slots.
-    return {(index, "".join(shape) + kind)
-            for index, kind, shape in _Message(value, None).numeric_args()
-            if all(isinstance(part, str) for part in shape)
-            and re.fullmatch(r"[+-]?0*", shape[0]) and shape[2] != "."}
+    return {(arg.number, "".join(arg.shape) + arg.kind)
+            for arg in _Message(value, None, catalog=catalog).numeric_args()
+            if all(isinstance(part, str) for part in arg.shape)
+            and re.fullmatch(r"[+-]?0*", arg.shape[0]) and arg.shape[2] != "."}
+
+
+def displayed_count_type(value: str, arg_num: int) -> Optional[str]:
+    """Return the conversion at a catalog substitution's slot, if the branch displays it."""
+    parsed = _Message(value, None, plural_arg_num=arg_num, catalog=True)
+    return next((arg.kind for arg in parsed.args if arg.number == arg_num), None)
 
 
 def single_count_type(value: str) -> Optional[str]:
@@ -408,67 +539,99 @@ def single_count_type(value: str) -> Optional[str]:
     message = _Message(value, None)
     if (message.errors or message.names.keys() - {"%", "%%"} or sum(message.args.values()) != 1):
         return None
-    index, kind, shape = next(iter(message.args))
-    if index == 1 and _NUMERIC.fullmatch(kind) and all(isinstance(part, str) for part in shape):
-        return kind
+    arg = message.tokens[0]
+    if arg.number == 1 and _NUMERIC.fullmatch(arg.kind) and all(isinstance(part, str) for part in arg.shape):
+        return arg.kind
     return None
 
 
-def substitution_arguments(value: str, declared=None) -> dict:
+def substitution_arguments(value: str, declared=None, *, catalog=False) -> dict:
     """Resolve each named plural's caller argument from the surrounding format."""
     positions = {}
-    for index, kind, _ in _Message(value, None, declared).args:
-        if kind.startswith("#@"):
-            name = kind[2:-1]
-            if positions.setdefault(name, index) != index:
+    for arg in _Message(value, None, declared, catalog=catalog).args:
+        if arg.kind.startswith("#@"):
+            name = arg.kind[2:-1]
+            if positions.setdefault(name, arg.number) != arg.number:
                 raise ValueError(f"Ambiguous plural argument for {name!r}")
     return positions
 
 
 def _count_slots(args, index):
     """Isolate the bound count without treating other numbers as quantities."""
-    return Counter({key: n for key, n in args.items() if index is None or key[0] == index})
+    return Counter({arg: n for arg, n in args.items() if index is None or arg.number == index})
 
 
-def check_plural_source(value: str, other: str, plural_arg_num=None) -> list:
-    """Compare displayed count arguments across source siblings, allowing spelled-out counts."""
-    if not other or value == other:
+def check_plural_source(value: str, other: Optional[str], plural_arg_num=None, *, catalog=False, siblings=()) -> list:
+    """Compare displayed counts and the Swift argument bindings shared by catalog forms."""
+    branch = _Message(value, None, plural_arg_num=plural_arg_num, catalog=catalog)
+    if catalog:
+        # A conflicting second use stops tokenization. Never infer a valid
+        # signature from the arguments seen before that error.
+        for code, reason in branch.errors:
+            if code == "placeholder":
+                return [("source-placeholder", "blocker", reason)]
+    reference = None
+    if other and value != other:
+        reference = _Message(other, None, plural_arg_num=plural_arg_num, catalog=catalog)
+    if catalog and branch.args:
+        # A worded singular or a wrapper may omit arguments altogether. Where
+        # they do appear, one name and type must identify the same caller slot.
+        # A %#@rule@ selects the plural instead of displaying its argument.
+        slots = {arg.number: arg for arg in branch.args}
+        names = {arg.name: arg for arg in branch.args if arg.name}
+        related = (_Message(text, None, bindings, plural_arg_num=index, catalog=True)
+                   for text, index, bindings in siblings)
+        for sibling in chain((reference,) if reference else (), related):
+            for arg in sibling.args:
+                if arg.kind.startswith("#@"):
+                    continue
+                current = slots.get(arg.number) or names.get(arg.name)
+                if current and (current.number, current.kind, current.name) != (arg.number, arg.kind, arg.name):
+                    diff = _argument_diff(Counter({arg: sibling.args[arg]}), Counter({current: branch.args[current]}))
+                    return [("source-plural-type", "blocker", "Inconsistent catalog arguments. " + diff)]
+    if not reference:
         return []
-    actual = _Message(value, None, plural_arg_num=plural_arg_num).numeric_args()
-    expected = _Message(other, None, plural_arg_num=plural_arg_num).numeric_args()
+    actual, expected = branch.numeric_args(), reference.numeric_args()
     if actual and expected and actual != expected:
         if plural_arg_num is not None:
             left, right = _count_slots(actual, plural_arg_num), _count_slots(expected, plural_arg_num)
-            if bool(left) != bool(right) and actual - left == expected - right:
-                return []
-        return [("source-plural-type", "blocker", "Numeric arguments disagree between source plural forms")]
+            if actual - left == expected - right:
+                if bool(left) != bool(right):
+                    return []
+                # Xcode can display a declared count with different padding in
+                # each form. The catalog reader checks inferred formats, and
+                # each translation must still match its own source exactly.
+                if (catalog and sum(left.values()) == sum(right.values()) == 1
+                        and all(isinstance(part, str) for arg in left | right for part in arg.shape)):
+                    return []
+        return [("source-plural-type", "blocker", "Source plural forms: " + _argument_diff(expected, actual))]
     return []
 
 
-def check_variant(value: str, format_type, optional_arg_num=None, *, other=None) -> list:
+def check_variant(value: str, format_type, optional_arg_num=None, *, other=None, catalog=False) -> list:
     """Check a plural branch against its numeric metadata. A count may be implicit."""
     if format_type is not None and not _NUMERIC.fullmatch(format_type):
         return [("plural-type", "blocker", f"Unsupported plural type {format_type!r}")]
-    parsed = _Message(value, None, plural_arg_num=optional_arg_num)
+    parsed = _Message(value, None, plural_arg_num=optional_arg_num, catalog=catalog)
     # A worded count can still show a name or folder number. For numbers,
     # require a sibling that proves which slots are separate from the count.
     if (optional_arg_num is not None and parsed.numeric_args()
-            and not any(i == optional_arg_num for i, _, _ in parsed.args)):
-        sibling = _Message(other or "", None, plural_arg_num=optional_arg_num).numeric_args()
+            and not any(arg.number == optional_arg_num for arg in parsed.args)):
+        sibling = _Message(other or "", None, plural_arg_num=optional_arg_num, catalog=catalog).numeric_args()
         counts = _count_slots(sibling, optional_arg_num)
         if not counts or parsed.numeric_args() != sibling - counts:
             return [("plural-type", "blocker", f"Expected count at argument {optional_arg_num}")]
-    for index, kind, _ in parsed.args:
-        if optional_arg_num is not None and index != optional_arg_num:
+    for arg in parsed.args:
+        if optional_arg_num is not None and arg.number != optional_arg_num:
             continue
-        if format_type is None and not _NUMERIC.fullmatch(kind):
-            return [("plural-type", "blocker", f"Expected numeric count, found %{kind}")]
-        if format_type is not None and kind != format_type:
-            return [("plural-type", "blocker", f"Expected %{format_type}, found %{kind}")]
+        if format_type is None and not _NUMERIC.fullmatch(arg.kind):
+            return [("plural-type", "blocker", f"Expected numeric count, found {arg.raw} at {arg.span[0]}")]
+        if format_type is not None and arg.kind != format_type:
+            return [("plural-type", "blocker", f"Expected %{format_type}, found {arg.raw} at {arg.span[0]}")]
     return []
 
 
-def _optional_count(source, target, other, plural_arg_num):
+def _optional_count(source, target, other, plural_arg_num, catalog):
     """Allow only a single numeric display difference, bound to existing evidence."""
     before = _count_slots(source.numeric_args(), plural_arg_num)
     after = _count_slots(target.numeric_args(), plural_arg_num)
@@ -477,60 +640,195 @@ def _optional_count(source, target, other, plural_arg_num):
     args = after or before
     if sum(args.values()) != 1:
         return False
-    _, _, shape = next(iter(args))
-    if any(isinstance(part, int) for part in shape):
+    if any(isinstance(part, int) for part in next(iter(args)).shape):
         return False  # Dynamic width or precision also consumes a caller argument.
     if not after:
         return True
     if not other:
         return False
-    fallback = _Message(other, None, plural_arg_num=plural_arg_num)
+    fallback = _Message(other, None, plural_arg_num=plural_arg_num, catalog=catalog)
     return not fallback.errors and after == _count_slots(fallback.numeric_args(), plural_arg_num)
+
+
+def _argument_diff(expected, actual):
+    def describe(args, other):
+        return ", ".join(f"{arg.raw!r} at {arg.span[0]} (argument {arg.number}, uses {count})"
+                         for arg, count in args.items() if count != other[arg]) or "none"
+
+    return f"Expected {describe(expected, actual)}. Found {describe(actual, expected)}"
+
+
+def _fragment(message, span=None):
+    """Positions refer to decoded text, before markup and placeholders were masked."""
+    if span is None:
+        return f"{message.text[:48]!r}"
+    start, end = span
+    return f"{message.text[max(0, start - 18):end + 18]!r} at {start}"
+
+
+def _number_diff(a, b, arguments):
+    def location(message, other):
+        if arguments:
+            changed = {arg[:2] for arg in (a.signed_args - b.signed_args) | (b.signed_args - a.signed_args)}
+        else:
+            changed = {("number", value) for value in message.numbers - other.numbers}
+        for start, end, value in message.values:
+            if value[:2] in changed:
+                return _fragment(message, (start, end))
+        return _fragment(message)
+
+    signs = arguments or any(value.startswith(("+", "-"))
+                             for value in (a.numbers - b.numbers) | (b.numbers - a.numbers))
+    reason = ("Check the sign attached to the value" if signs else
+              "Numeric values changed. Verify equivalence, including digits versus words")
+    return f"{reason}. Source {location(a, b)}, translation {location(b, a)}"
+
+
+def _symbol_diff(a, b, name):
+    def location(message, other):
+        diff = getattr(message, name) - getattr(other, name)
+        for start, end, _ in message.symbols:
+            if message.text[start:end] in diff:
+                return _fragment(message, (start, end))
+        for start, end, value in message.values:
+            if (value[0] == "name" and value[1] in diff) or (name == "amounts" and any(v == value for _, v in diff)):
+                return _fragment(message, (start, end))
+        return _fragment(message)
+
+    return f"Source {location(a, b)}, translation {location(b, a)}"
+
+
+def _bind_roles(message, locale, roles, source=False):
+    """Bind only declared labels immediately preceding a value, with optional currency."""
+    bound, issues = {}, []
+    for role, labels in roles.items():
+        if locale not in labels:
+            continue
+        label = labels[locale].strip()
+        prefix = re.compile(r"(?<!\w)" + re.escape(label) + r"\s*(?:[:=]\s*)?(?:[-+−]\s*)?"
+                            r"(?:(?:" + _CURRENCY.pattern + r")\s*)?\Z", re.I)
+        matches = [(binding, _fragment(message, (start, end))) for start, end, binding in message.values
+                   if prefix.search(message.display, 0, start)]
+        if len(matches) == 1:
+            bound[role] = matches[0]
+        else:
+            code = "source-number-role" if source else "number-role"
+            issues.append((code, "blocker", f"Expected one value after {label!r} for {role!r}, "
+                           f"found {len(matches)} in {_fragment(message)}"))
+    return bound, issues
+
+
+def _role_checks(a, b, locale, roles, original):
+    bindings, issues = _bind_roles(b, locale, roles)
+    for role, (before, left) in original.items():
+        if role in bindings and before != bindings[role][0]:
+            issues.append(("number-role", "blocker", f"Value for {role!r} changed from {left} to {bindings[role][1]}"))
+
+    if issues or a.numbers != b.numbers or len(a.numbers) < 2:
+        return issues
+    # A changed sequence can be valid. Without confirmed labels there is no
+    # basis for assigning the first number to a price, reward or other role.
+    def numbers(message):
+        return [(v, (start, end)) for start, end, v in message.values if v[0] == "number"]
+
+    left, right = numbers(a), numbers(b)
+    covered = Counter(original[r][0] for r in original.keys() & bindings.keys())
+    if Counter(value for value, _ in left) - covered:
+        for (before, source_span), (after, target_span) in zip(left, right):
+            if before != after:
+                issues.append(("number-role", "warning", "Number order changed. Verify each value's role in "
+                               f"{_fragment(a, source_span)} and {_fragment(b, target_span)}"))
+                break
+    return issues
+
+
+def _control_checks(a, b, rule):
+    def layout(message):
+        lines = [bool(line.strip()) for line in message.text.split("\n")]
+        positions = Counter((value, message.text.count("\n", 0, start)) for start, _, value in message.values)
+        return lines, positions
+
+    if a.controls == b.controls:
+        if "\n" not in a.controls:
+            return []
+        left, right = layout(a), layout(b)
+        # A value change alone isn't a line break change. Compare placement
+        # only when the same set of values is available on both sides.
+        if left[0] == right[0] and (left[1] == right[1] or
+                Counter(v for _, _, v in a.values) != Counter(v for _, _, v in b.values)):
+            return []
+    # A per-key layout note can relax only a decoded LF. Retain the strict
+    # check for CRLF, escaped text, direction controls and mixed sequences.
+    only_lf = set(a.controls + b.controls) == {"\n"}
+    level = "warning" if only_lf and rule.get("kind") == "layout" else "blocker"
+    purpose = rule.get("purpose", "Confirm the caller's required line breaks") if only_lf else "Preserve controls"
+    index = next((i for i, pair in enumerate(zip(a.controls, b.controls)) if pair[0] != pair[1]),
+                 min(len(a.controls), len(b.controls)) if a.controls != b.controls else 0)
+
+    def location(message):
+        match = next((m for i, m in enumerate(_CONTROL.finditer(message.text)) if i == index), None)
+        return _fragment(message, match.span() if match else None)
+
+    return [("escape", level, f"Control or line break changed. {purpose}. Source {location(a)}, "
+             f"translation {location(b)}")]
 
 
 def check(source: str, target: str, locale: str, *, plural: bool = False,
           source_locale=None, plural_other=None, plural_arg_num=None,
-          source_substitutions=None, target_substitutions=None) -> list:
+          source_substitutions=None, target_substitutions=None, catalog=False, context=None) -> list:
     """Compare decoded strings, binding catalog substitution names to their argNum values."""
     if not source or not target:
         return []
-    a = _Message(source, source_locale, source_substitutions, target, plural_arg_num=plural_arg_num)
+    a = _Message(source, source_locale, source_substitutions, target, plural_arg_num=plural_arg_num, catalog=catalog)
     issues = [("source-" + code, "blocker", reason) for code, reason in a.errors]
+    issues.extend(("source-" + code, severity, reason) for code, severity, reason in a.warnings)
+    context = context or {}
+    roles = context.get("number_roles", {})
+    source_roles, problems = _bind_roles(a, source_locale, roles, source=True)
+    issues.extend(problems)
     same = source == target and source_substitutions == target_substitutions
-    if same and (not (a.numbers or a.dates or a.identifiers) or source_locale in (None, locale)):
+    if same and (not (a.numbers or a.dates or a.identifiers or roles) or source_locale in (None, locale)):
         return issues
-    b = _Message(target, locale, target_substitutions, source, plural_arg_num=plural_arg_num)
+    b = _Message(target, locale, target_substitutions, source, plural_arg_num=plural_arg_num, catalog=catalog)
     if not same:
         issues.extend((code, "blocker", reason) for code, reason in b.errors)
+        issues.extend(b.warnings)
     if any(code in ("placeholder", "unsupported-icu") for code, _ in a.errors + b.errors):
         # A partial token mask would turn argument indexes and $ into prices.
         return issues
     if a.args != b.args:
-        if plural and _optional_count(a, b, plural_other, plural_arg_num):
+        if plural and _optional_count(a, b, plural_other, plural_arg_num, catalog):
             issues.append(("plural-count", "warning", "Check whether the count should be shown in this branch"))
         else:
-            issues.append(("placeholder", "blocker", "Argument index, type, multiplicity or formatting changed"))
+            issues.append(("placeholder", "blocker", _argument_diff(a.args, b.args)))
     for name, category, reason in (
         ("names", "placeholder", "Named variables, brace style or percent escapes changed"),
-        ("signed_args", "amount" if a.symbols or b.symbols else "number", "A sign attached to an argument changed"),
         ("tags", "markup", "Inline tags, nesting or attributes changed"),
         ("entities", "markup", "Character references changed"),
         ("markdown", "markdown", "Link target, emphasis or code changed"),
-        ("controls", "escape", "Control characters or escapes changed"),
         ("urls", "url", "URL or email changed"),
         ("identifiers", "identifier", "Technical identifiers changed"),
         ("dates", "date", "Calendar date changed or is not in the expected regional order"),
-        ("numbers", "number", "Numeric values changed"),
         ("currency", "currency", "Currency symbols or codes changed"),
     ):
         if getattr(a, name) != getattr(b, name):
+            if name in ("names", "currency"):
+                reason += ". " + _symbol_diff(a, b, name)
             issues.append((category, "blocker", reason))
+    if a.signed_args != b.signed_args:
+        issues.append(("amount" if a.symbols or b.symbols else "number", "blocker", _number_diff(a, b, True)))
+    if a.numbers != b.numbers:
+        issues.append(("number", "blocker", _number_diff(a, b, False)))
+    if roles or len(a.numbers) > 1:
+        issues.extend(_role_checks(a, b, locale, roles, source_roles))
+    if a.controls or b.controls:
+        issues.extend(_control_checks(a, b, context.get("line_breaks", {})))
     if a.dates and a.dates == b.dates and not same:
         issues.append(("date", "warning", "Confirm date order, and rule out version identifiers"))
     if not any(issue[1] == "blocker" for issue in issues) and a.amounts != b.amounts:
         # A detached symbol can be intentional (e.g. markup enclosing the amount).
         level = "blocker" if sum(a.amounts.values()) == sum(b.amounts.values()) else "warning"
-        issues.append(("amount", level, "A currency or percent sign moved to a different value. Verify the amount."))
+        issues.append(("amount", level, "A currency or percent sign moved. " + _symbol_diff(a, b, "amounts")))
     if not blank(a.literal) and blank(b.literal) and not (b.values or b.urls or b.identifiers or b.dates):
         issues.append(("empty", "blocker", "No visible translation remains outside the markup"))
     original, translated = a.width(), b.width()
@@ -540,9 +838,28 @@ def check(source: str, target: str, locale: str, *, plural: bool = False,
     return issues
 
 
-def pseudo(text: str) -> str:
+def visible_text(value: str, *, catalog=False) -> str:
+    """Return copy with protected syntax replaced by spaces at the same offsets."""
+    return _Message(value, None, catalog=catalog).visible
+
+
+def argument_names(value: str, *, catalog=False) -> set:
+    """Identify parameter keys that may also be words such as author or reviewer."""
+    message = _Message(value, None, catalog=catalog)
+    names = {arg.name for arg in message.tokens if arg.name}
+    names.update(arg.kind[2:-1] for arg in message.tokens if arg.kind.startswith("#@"))
+    names.update(token.strip("$%{}") for token in message.names if "{" in token)
+    return names
+
+
+def has_words(value: str, *, catalog=False) -> bool:
+    """Look for visible letters after stripping placeholders and protected spans."""
+    return any(c.isalpha() for c in visible_text(value, catalog=catalog))
+
+
+def pseudo(text: str, *, catalog=False, source_substitutions=None, plural_arg_num=None) -> str:
     """Return a padded preview. Keep unsupported syntax completely untouched."""
-    message = _Message(text, None)
+    message = _Message(text, None, source_substitutions, plural_arg_num=plural_arg_num, catalog=catalog)
     if message.errors:
         return text
     accents = str.maketrans("aeiouAEIOU", "äëïöüÄËÏÖÜ")
