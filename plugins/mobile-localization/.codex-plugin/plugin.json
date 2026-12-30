@@ -1,0 +1,26 @@
+{
+  "name": "mobile-localization",
+  "description": "Review mobile UX copy, translate iOS resources and independently check existing translations. Resume by key and locale, validate offline and apply only selected, reviewed edits.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Ilya Maslau"
+  },
+  "repository": "https://github.com/ms-ilya/imaslou-agent-kit",
+  "license": "MIT",
+  "keywords": [
+    "ios",
+    "localization",
+    "ux-writing",
+    "xcstrings",
+    "translation",
+    "lqa"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Mobile Localization",
+    "shortDescription": "Review mobile UX and localize iOS resources in six locales",
+    "longDescription": "Review mobile UX copy, translate iOS resources and independently check existing translations. Resume by key and locale, validate offline and apply only selected, reviewed edits.",
+    "developerName": "Ilya Maslau",
+    "category": "Productivity"
+  }
+}

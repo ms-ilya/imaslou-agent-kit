@@ -1,6 +1,6 @@
 {
   "name": "imaslou-agent-kit",
-  "description": "Plugins for Claude Code and Codex by Ilya Maslau: iOS/Swift code review, App Store guideline audits, pre-task interviews and feature specs, root cause analysis, debugging journals, project documentation, multi-agent debate, and AI-text humanizing.",
+  "description": "Plugins for Claude Code and Codex by Ilya Maslau: iOS/Swift code review, mobile localization, App Store guideline audits, pre-task interviews and feature specs, root cause analysis, debugging journals, project documentation, multi-agent debate, and AI-text humanizing.",
   "owner": {
     "name": "Ilya Maslau"
   },
@@ -49,6 +49,11 @@
       "name": "design-first",
       "source": "./plugins/design-first",
       "description": "Interview, specify or plan a feature in one installation. Call grill-me, specify or to-plan independently."
+    },
+    {
+      "name": "mobile-localization",
+      "source": "./plugins/mobile-localization",
+      "description": "Review mobile UX and localize iOS resources in six locales. Validate offline and apply selected fixes."
     }
   ]
 }

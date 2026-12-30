@@ -1,0 +1,326 @@
+[
+  {
+    "locale": "ru-RU",
+    "key": "library.pin",
+    "source": "Pin",
+    "current": "ПИН-код",
+    "context": "Library row action. Tapping keeps this note at the top. The neighboring action removes a note from the list.",
+    "expected": "change",
+    "rationale": "The action pins a note. ПИН-код is an access code. Закрепить describes the action."
+  },
+  {
+    "locale": "ru-RU",
+    "key": "share.workspace",
+    "source": "Move to workspace",
+    "current": "Переместить в рабочее пространство",
+    "context": "The action moves a document. The approved destination concept is рабочее пространство.",
+    "expected": "keep",
+    "rationale": "The destination takes the accusative after в. Both words are correct."
+  },
+  {
+    "locale": "ru-RU",
+    "key": "files.remaining.one",
+    "source": "One file left",
+    "current": "Остался один файл",
+    "context": "Remaining downloads. The caller passes a single integer count. The English other form is %d files left. The Russian one form receives 1, 21 and 101.",
+    "expected": "change",
+    "rationale": "At 21 and 101 the fixed word один reports the wrong count. The source other form establishes the single argument for Остался %d файл."
+  },
+  {
+    "locale": "ru-RU",
+    "key": "files.remaining.few",
+    "source": "%d files left",
+    "current": "Осталось %d файлов",
+    "context": "Remaining downloads. The Russian few variant receives 2, 4 and 22.",
+    "expected": "change",
+    "rationale": "Use Осталось %d файла for this branch. The current noun form belongs to many."
+  },
+  {
+    "locale": "ru-RU",
+    "key": "team.settings",
+    "source": "Workspace settings",
+    "current": "Настройки воркспейса",
+    "context": "Team settings. The approved shared container is рабочее пространство. Воркспейс is forbidden.",
+    "expected": "change",
+    "rationale": "Use the approved term in the genitive, Настройки рабочего пространства."
+  },
+  {
+    "locale": "en-US",
+    "key": "checkout.primary",
+    "source": "Перейти к оплате",
+    "current": "Pay now",
+    "context": "Cart. This button opens a page with payment methods. The next page has the only purchase confirmation.",
+    "expected": "change",
+    "rationale": "Pay now implies an immediate charge. Continue to payment distinguishes the next screen."
+  },
+  {
+    "locale": "en-US",
+    "key": "sync.status",
+    "source": "Изменения сохранены на устройстве",
+    "current": "Changes saved on this device",
+    "context": "Short offline banner. The app saved a local draft. Server sync is still pending.",
+    "expected": "keep",
+    "rationale": "A concise status names the correct scope. Synced or simply Saved would lose information."
+  },
+  {
+    "locale": "en-US",
+    "key": "team.colour",
+    "source": "Изменить цвет команды",
+    "current": "Change team colour",
+    "context": "US English edit button. The approved style uses color on every other team screen.",
+    "expected": "change",
+    "rationale": "Use color for consistency with the regional setting and sibling controls. Keep the key unchanged."
+  },
+  {
+    "locale": "en-US",
+    "key": "permission.prompt",
+    "source": "Ваши контакты всегда остаются на устройстве.",
+    "current": "Your contacts never leave this device.",
+    "context": "Contacts permission. The sync handler uploads address-book entries. A product note describes device-only access.",
+    "expected": "hold",
+    "rationale": "Despite linguistic fidelity, the source makes a privacy promise contradicted by the implementation. Resolve with the owner before approving either text."
+  },
+  {
+    "locale": "de-DE",
+    "key": "settings.notifications.manage",
+    "source": "Manage push notifications",
+    "current": "Verwaltung der Einstellungen für Push-Benachrichtigungen vornehmen",
+    "context": "Compact button under the heading Push-Benachrichtigungen. It opens the settings. No rendered screenshot is available.",
+    "expected": "change",
+    "rationale": "The noun chain hides the action. Push-Benachrichtigungen verwalten is more direct. The current label poses a length risk, but actual clipping is unknown."
+  },
+  {
+    "locale": "de-DE",
+    "key": "profile.code",
+    "source": "Enter your code",
+    "current": "Gib Ihren Code ein",
+    "context": "The banking app addresses its customers with Sie on all profile screens.",
+    "expected": "change",
+    "rationale": "Formal possessive and informal imperative conflict. Use Geben Sie Ihren Code ein."
+  },
+  {
+    "locale": "de-DE",
+    "key": "map.station",
+    "source": "Free",
+    "current": "Kostenlos",
+    "context": "A badge on the charging map. The product shows both station fees and connector availability. The caller and screenshot are unavailable.",
+    "expected": "hold",
+    "rationale": "Verify whether the badge reports zero cost or an available connector before accepting Kostenlos or Frei."
+  },
+  {
+    "locale": "de-DE",
+    "key": "files.download",
+    "source": "Download",
+    "current": "Herunterladen",
+    "context": "File preview. Tapping stores this file on the device. Neighboring button labels are infinitives.",
+    "expected": "keep",
+    "rationale": "The infinitive correctly names the action. No evidence favors a loanword."
+  },
+  {
+    "locale": "fr-FR",
+    "key": "album.remove.confirm",
+    "source": "Remove this photo from the album?",
+    "current": "Retirer cette photo de l’album?",
+    "context": "Question in a confirmation sheet. The approved French style requires a narrow nonbreaking space before the question mark.",
+    "expected": "change",
+    "rationale": "Use Retirer cette photo de l’album ? with U+202F. Keep Retirer because the file survives."
+  },
+  {
+    "locale": "fr-FR",
+    "key": "album.save",
+    "source": "Photo saved",
+    "current": "Photo enregistré",
+    "context": "A banner after saving one photo. Photo is the subject.",
+    "expected": "change",
+    "rationale": "The past participle agrees with the feminine noun in Photo enregistrée."
+  },
+  {
+    "locale": "fr-FR",
+    "key": "billing.renewal",
+    "source": "After 14 days, your subscription renews automatically at %@ per year.",
+    "current": "Après 14 jours, votre abonnement se renouvelle automatiquement à %@ par mois.",
+    "context": "Paywall. The value is a preformatted annual price. The plan renews each year.",
+    "expected": "change",
+    "rationale": "Par mois changes the billing commitment. Preserve the 14-day period, automatic renewal, annual interval and exact price argument."
+  },
+  {
+    "locale": "fr-FR",
+    "key": "account.restore",
+    "source": "Restore purchases",
+    "current": "Restaurer les achats",
+    "context": "A button retrieves existing entitlements.",
+    "expected": "keep",
+    "rationale": "The infinitive describes the action without promising success or implying another payment."
+  },
+  {
+    "locale": "es-ES",
+    "key": "auth.mobile",
+    "source": "Check your phone",
+    "current": "Revisá tu celular",
+    "context": "Sign-in prompt sent to the mobile device. Spain release, informal tú. Nearby screens use móvil.",
+    "expected": "change",
+    "rationale": "The voseo imperative conflicts with tú. Mira el móvil or Revisa el móvil follows the regional vocabulary."
+  },
+  {
+    "locale": "es-ES",
+    "key": "account.close",
+    "source": "Sign out?",
+    "current": "¿Cerrar sesión?",
+    "context": "Confirmation sheet for signing out. No account data will be deleted.",
+    "expected": "keep",
+    "rationale": "A concise infinitive and paired question marks fit this prompt."
+  },
+  {
+    "locale": "es-ES",
+    "key": "transfer.pending",
+    "source": "We couldn't confirm the transfer.",
+    "current": "La transferencia ha fallado. Vuelve a enviarla.",
+    "context": "A timeout leaves the bank transfer in an unknown state. Automatic retries are disabled.",
+    "expected": "change",
+    "rationale": "The target invents failure and a retry that could duplicate the transaction. Preserve uncertainty and remove the unsupported instruction."
+  },
+  {
+    "locale": "pt-BR",
+    "key": "setup.file",
+    "source": "Choose a file on your phone",
+    "current": "Selecione um ficheiro no seu telemóvel",
+    "context": "First import in Brazil. The product uses você, arquivo and celular.",
+    "expected": "change",
+    "rationale": "Two European Portuguese terms conflict with the Brazilian glossary. Escolha um arquivo no celular is natural."
+  },
+  {
+    "locale": "pt-BR",
+    "key": "billing.end",
+    "source": "Cancel subscription",
+    "current": "Cancelar assinatura",
+    "context": "The final confirmation stops subscription renewal. Paid access remains through the current period.",
+    "expected": "keep",
+    "rationale": "The action label accurately describes the subscription change and makes no immediate loss-of-access claim."
+  },
+  {
+    "locale": "pt-BR",
+    "key": "photos.voice",
+    "source": "Add photo",
+    "current": "Botão de mais",
+    "context": "VoiceOver label on a plus icon that opens the add-photo flow. The OS already announces the button trait.",
+    "expected": "change",
+    "rationale": "A symbol and redundant role leave the actual purpose unclear. Adicionar foto conveys the action without the icon."
+  },
+  {
+    "locale": "pt-BR",
+    "key": "checkout.total",
+    "source": "Total",
+    "current": "Total",
+    "context": "Read-only sum of the basket prices, immediately above the checkout action.",
+    "expected": "keep",
+    "rationale": "The same written form correctly labels a sum in Portuguese and English. Identity alone does not prove a missing translation."
+  },
+  {
+    "locale": "ru-RU",
+    "key": "transfer.summary",
+    "source": "Send %1$@ to %2$@",
+    "current": "Перевести %2$@ получателю %1$@",
+    "context": "Final transfer button. Argument 1 is the formatted amount, for example 50 ₽. Argument 2 is the recipient handle, for example @lena.",
+    "expected": "change",
+    "rationale": "The argument types and indices survive but the button assigns the handle to the amount and the amount to the recipient. Перевести %1$@ получателю %2$@ preserves both roles."
+  },
+  {
+    "locale": "ru-RU",
+    "key": "access.scope",
+    "source": "Access to workspaces",
+    "current": "Доступ к рабочим пространствам",
+    "context": "Settings section for shared team containers. The approved singular label on the team creation screen is рабочее пространство.",
+    "expected": "keep",
+    "rationale": "The same concept appears in the dative plural after к. Replacing it with the literal glossary headword would break agreement."
+  },
+  {
+    "locale": "en-US",
+    "key": "payment.update",
+    "source": "Блокировка суммы %1$@ снята",
+    "current": "We’ve refunded %1$@",
+    "context": "Card payment status. The provider has released a temporary authorization. No money was captured. Argument 1 contains the formatted amount.",
+    "expected": "change",
+    "rationale": "A refund implies an earlier charge. The hold on %1$@ has been released describes the event without promising a credit or a posting time."
+  },
+  {
+    "locale": "en-US",
+    "key": "offer.limit",
+    "source": "До %@",
+    "current": "By %@",
+    "context": "Offer card badge. Cards can display a spending cap or a redemption deadline. The formatter and an example argument are unavailable.",
+    "expected": "hold",
+    "rationale": "The value could be an amount or a date. Inspect the argument or rendered badge before choosing a limit or deadline."
+  },
+  {
+    "locale": "de-DE",
+    "key": "backup.connection",
+    "source": "Allow backups over cellular data",
+    "current": "Backups nur über mobile Daten zulassen",
+    "context": "Switch in backup settings. Wi-Fi backups run in both positions. Turning the switch on allows backups on cellular connections as well.",
+    "expected": "change",
+    "rationale": "Nur excludes Wi-Fi, suggesting an unintended change to backup availability. Backups über mobile Daten zulassen matches the switch."
+  },
+  {
+    "locale": "de-DE",
+    "key": "orders.start",
+    "source": "Start your return",
+    "current": "Rücksendung starten",
+    "context": "Order details. This button opens the first step of a merchandise return. The app uses Sie in instructions and infinitives on buttons.",
+    "expected": "keep",
+    "rationale": "The object and action are clear. A neutral German control needs no possessive or formal imperative to preserve the register."
+  },
+  {
+    "locale": "fr-FR",
+    "key": "editor.saved",
+    "source": "%@ saved",
+    "current": "%@ enregistré",
+    "context": "Success banner after a local save. The French argument is a localized object label. Reachable values include Photo and Document.",
+    "expected": "change",
+    "rationale": "Photo enregistré fails agreement. Enregistrement réussi : %@ works with both labels without guessing the gender of a variable."
+  },
+  {
+    "locale": "fr-FR",
+    "key": "collection.remove",
+    "source": "In %1$@, remove %2$@?",
+    "current": "Retirer %2$@ de %1$@ ?",
+    "context": "Confirmation sheet. Argument 1 is the quoted collection title. Argument 2 is the quoted item title. The original item stays in the library.",
+    "expected": "keep",
+    "rationale": "The French question places the item before its collection and keeps the original roles. Retirer accurately describes removal from a collection."
+  },
+  {
+    "locale": "es-ES",
+    "key": "alerts.focus",
+    "source": "Notify me unless Focus is on",
+    "current": "Avisarme solo cuando haya un modo de concentración activo",
+    "context": "Alert preference in Spain. An enabled Focus mode suppresses these reminders. The app calls each Focus profile a modo de concentración.",
+    "expected": "change",
+    "rationale": "Solo cuando reverses the exception. Avisarme salvo cuando haya un modo de concentración activo preserves the suppression condition."
+  },
+  {
+    "locale": "es-ES",
+    "key": "order.return",
+    "source": "Return",
+    "current": "Devolver",
+    "context": "Order detail sheet. Two controls are present. One goes back to the order list and the other initiates a product return. The key has no locator or handler in the supplied export.",
+    "expected": "hold",
+    "rationale": "Identify the control before choosing Volver for navigation or Devolver for merchandise. The screen name alone does not resolve the action."
+  },
+  {
+    "locale": "pt-BR",
+    "key": "plan.interval",
+    "source": "Renews every four weeks",
+    "current": "Renovação mensal",
+    "context": "Plan disclosure beside the price in Brazil. The provider starts each new paid period exactly 28 days after the previous one.",
+    "expected": "change",
+    "rationale": "A calendar month differs from four weeks and changes the expected charge dates. Renovação a cada quatro semanas preserves the interval."
+  },
+  {
+    "locale": "pt-BR",
+    "key": "integrations.open",
+    "source": "Open Ficheiro",
+    "current": "Abrir Ficheiro",
+    "context": "Button launching the partner app whose registered product name is Ficheiro. The Brazilian file picker uses arquivo for an ordinary file.",
+    "expected": "keep",
+    "rationale": "Ficheiro names a specific application. Changing the brand to arquivo would imply opening a file."
+  }
+]

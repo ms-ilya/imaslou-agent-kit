@@ -1,0 +1,40 @@
+{
+  "source": "en",
+  "targets": ["de", "es", "fr", "pt-BR", "ru"],
+  "regions": {"en": "en-US", "es": "es-ES"},
+  "style": {
+    "voice": "Plain and calm. Use the same verb for the same action.",
+    "address": {"de-DE": "Sie", "es-ES": "tú", "fr-FR": "vous", "pt-BR": "você", "ru-RU": "вы"}
+  },
+  "glossary": [
+    {
+      "id": "workspace",
+      "source": "workspace",
+      "meaning": "Shared container for a team's files",
+      "context": "Team settings, invitations and navigation",
+      "approved": {"en-US":"workspace", "de-DE":"Arbeitsbereich", "es-ES":"espacio de trabajo", "fr-FR":"espace de travail", "pt-BR":"espaço de trabalho", "ru-RU":"рабочее пространство"},
+      "forbidden": {"ru-RU":["воркспейс"], "pt-BR":["área de trabalho"]},
+      "inflection": {"ru-RU":"Decline both words. In the workspace → в рабочем пространстве."},
+      "exceptions": ["import.original_title"]
+    },
+    {
+      "id": "orbit",
+      "source": "Orbit",
+      "meaning": "Product name",
+      "context": "All branded surfaces",
+      "brand": true,
+      "locked": true
+    }
+  ],
+  "history": [{"date":"2026-03-10", "id":"workspace", "decision":"Product approved the shared-container term for team settings."}],
+  "context": {
+    "team.leave": {
+      "screen": "Team settings", "component": "destructive action", "risk": "high",
+      "scenario": "Remove membership only. The workspace survives.",
+      "evidence": ["Views/TeamView.swift"]
+    }
+  },
+  "exceptions": [
+    {"file":"Localizable.xcstrings", "locale":"fr", "key":"brand.short", "check":"identical", "reason":"Approved international logotype"}
+  ]
+}

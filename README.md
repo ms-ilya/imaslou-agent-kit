@@ -83,6 +83,22 @@ Individual stage commands for debugging, partial re-runs, or splitting across se
 
 ---
 
+### Mobile localization
+
+#### [mobile-localization](./plugins/mobile-localization)
+
+Review iOS copy, translate new strings and audit existing translations in Russian, US English, German, French, Spanish (Spain) and Brazilian Portuguese. Works with Xcode string catalogs (`.xcstrings`) and `.strings` and `.stringsdict` tables in `.lproj` folders.
+
+| Task | Claude Code | Codex |
+|---|---|---|
+| Check Russian resources and preview text expansion | `/mobile-localization:validate ./App --source en --target ru --pseudo` | `$mobile-localization:validate ./App --source en --target ru --pseudo` |
+| Audit existing translations with independent reviewers | `/mobile-localization:audit ./App --depth full` | `$mobile-localization:audit ./App --depth full` |
+| Review the source and propose French translations | `/mobile-localization:localize-all ./App --target fr` | `$mobile-localization:localize-all ./App --target fr` |
+
+Review the summary in `./App/.mobile-localization/report.md`. Repeat the same request to resume. Only `apply` writes approved translations to app resources. See the [plugin guide](./plugins/mobile-localization/README.md) for all six commands, supported formats and approval steps.
+
+---
+
 ### App Store compliance
 
 #### [appstore-guideline-auditor](./plugins/appstore-guideline-auditor)
@@ -291,13 +307,13 @@ installing. Desktop marketplace controls vary by version; the repository also
 ships `.agents/plugins/marketplace.json` for hosts that discover repo catalogs.
 This repository is a custom marketplace, not a listing in OpenAI’s public directory.
 
-Install any of the nine plugins listed above and select the skill in the picker.
+Install any of the ten plugins listed above and select the skill in the picker.
 For Design First, look for `$grill-me`, `$specify` or `$to-plan`. In typed CLI
 prompts, include the package name, for example `$design-first:specify <idea>`.
 Explicit-only skills keep that policy in Codex through `agents/openai.yaml`.
 
 The scripts need a Unix shell (macOS, Linux or WSL). `design-first` and the App
-Store auditor need Python 3; Humanizer's local retention helper needs Python 3.9+.
+Store auditor need Python 3. Humanizer and Mobile Localization need Python 3.9+.
 Comprehensive reviews need `jq` and Git, plus
 an authenticated `gh` for PRs. Independent critics and debate participants need
 subagent support. Without it, skills disclose reduced coverage or self-review.
@@ -355,6 +371,7 @@ for other environments.
 | `root-cause-analysis` | `/plugin install root-cause-analysis@imaslou-agent-kit` |
 | `humanizer` | `/plugin install humanizer@imaslou-agent-kit` |
 | `design-first` | `/plugin install design-first@imaslou-agent-kit` |
+| `mobile-localization` | `/plugin install mobile-localization@imaslou-agent-kit` |
 | `appstore-guideline-auditor` | `/plugin install appstore-guideline-auditor@imaslou-agent-kit` |
 
 #### Managing plugins inside Claude Code

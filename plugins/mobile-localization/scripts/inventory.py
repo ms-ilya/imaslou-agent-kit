@@ -1,0 +1,537 @@
+"""Discover native tables, align variants and build content-bound review units."""
+
+import hashlib
+import json
+import os
+import re
+from collections import Counter, defaultdict
+from dataclasses import asdict, replace
+from pathlib import Path
+
+import apple
+import checks
+
+PLUGIN = Path(__file__).resolve().parents[1]
+WORK = ".mobile-localization"
+CONFIG = "mobile-localization.json"
+SKIP = {WORK, ".git", ".build", "build", "DerivedData", "Pods", "Carthage", "node_modules"}
+REGIONS = {"ru": "ru-RU", "en": "en-US", "fr": "fr-FR", "es": "es-ES", "de": "de-DE", "pt": "pt-BR"}
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def digest(value):
+    data = value if isinstance(value, bytes) else encode(value).encode("utf-8")
+    return hashlib.sha256(data).hexdigest()
+
+
+def unit_id(dest, key, locale, variant):
+    return digest([dest, key, locale, variant])[:24]
+
+
+def decode(data):
+    def unique(pairs):
+        obj = dict(pairs)
+        require(len(obj) == len(pairs), "Duplicate JSON field")
+        return obj
+
+    result = json.loads(data, object_pairs_hook=unique)
+    encode(result).encode("utf-8")  # also reject nonfinite numbers and invalid Unicode
+    return result
+
+
+def safe_path(root, name):
+    """Check all components, including missing targets with existing symlink parents."""
+    path = root / name
+    require(path.is_relative_to(root) and ".." not in path.parts and path.resolve() == path,
+            f"Outside project or symbolic link: {name}")
+    require(not path.is_symlink() and (not path.exists() or path.is_file()), f"Expected regular file: {name}")
+    return path
+
+
+def tag(name):
+    require(isinstance(name, str) and re.fullmatch(r"[a-zA-Z]{2,8}(?:[-_][a-zA-Z0-9]{1,8})*", name),
+            f"Invalid locale tag: {name!r}")
+    return name
+
+
+def profile(name, regions):
+    canonical = tag(name).replace("_", "-")
+    value = regions.get(name, REGIONS.get(canonical, canonical))
+    require(value in REGIONS.values(), f"Unsupported or ambiguous locale {name}. Specify a supported region.")
+    if name != "Base":
+        require(value == canonical or value.split("-")[0] == canonical,
+                f"Cannot reinterpret {name} as {value}")
+    return value
+
+
+def settings(root):
+    path = safe_path(root, CONFIG)
+    cfg = decode(path.read_bytes()) if path.exists() else {}
+    require(isinstance(cfg, dict) and not set(cfg) - {
+        "source", "targets", "regions", "glossary", "history", "style", "context", "exceptions"
+    }, f"Unknown fields or invalid {CONFIG}")
+    for key in ("regions", "style", "context"):
+        require(isinstance(cfg.get(key, {}), dict), f"{key} must be an object")
+    for key in ("glossary", "history", "exceptions", "targets"):
+        require(isinstance(cfg.get(key, []), list), f"{key} must be an array")
+    if "source" in cfg:
+        tag(cfg["source"])
+    for locale in cfg.get("targets", []):
+        tag(locale)
+    for raw in cfg.get("regions", {}):
+        profile(raw, cfg["regions"])
+    ids, concepts = set(), set()
+    for term in cfg.get("glossary", []):
+        require(isinstance(term, dict) and all(isinstance(term.get(k), str) and term[k].strip()
+                for k in ("id", "source", "context", "meaning")), "Incomplete glossary entry")
+        require(term["id"] not in ids, f"Duplicate concept: {term['id']}")
+        ids.add(term["id"])
+        sense = tuple(term[field].strip().casefold() for field in ("source", "meaning", "context"))
+        require(sense not in concepts, f"Merge duplicate glossary sense: {term['id']}")
+        concepts.add(sense)
+        for flag in ("locked", "brand"):
+            require(type(term.get(flag, False)) is bool, f"Invalid {flag} for {term['id']}")
+        require(term.get("locked") or term.get("approved"), f"Missing approved terms: {term['id']}")
+        for kind in ("approved", "forbidden", "inflection"):
+            mapping = term.get(kind, {})
+            require(isinstance(mapping, dict), f"Invalid {kind} for {term['id']}")
+            for locale, forms in mapping.items():
+                values = forms if kind == "forbidden" else [forms]
+                require(locale in REGIONS.values() and isinstance(values, list) and
+                        all(isinstance(v, str) and v.strip() for v in values), f"Invalid {kind} for {locale}")
+        approved = dict(term.get("approved", {}))
+        if term.get("locked"):
+            for locale in term.get("forbidden", {}):
+                approved.setdefault(locale, term["source"])
+        for locale, good in approved.items():
+            require(not term.get("locked") or good == term["source"], f"Locked term translated: {term['id']}")
+            banned = term.get("forbidden", {}).get(locale, [])
+            require(good.casefold() not in {word.casefold() for word in banned},
+                    f"Both approved and forbidden: {term['id']} / {locale}")
+        require(isinstance(term.get("exceptions", []), list) and
+                all(isinstance(k, str) and k for k in term.get("exceptions", [])), "Expected glossary key exceptions")
+    for entry in cfg.get("history", []):
+        require(isinstance(entry, dict) and all(isinstance(entry.get(k), str) and entry[k].strip()
+                for k in ("id", "date", "decision")), "Expected date, concept ID and decision in history")
+    for rule in cfg.get("exceptions", []):
+        require(isinstance(rule, dict) and set(rule) == {"file", "locale", "key", "check", "reason"}
+                and all(isinstance(v, str) and v.strip() for v in rule.values())
+                and rule["check"] in ("missing", "extra", "identical"), "Invalid key exception")
+    return cfg
+
+
+def terminology(terms, source, target, locale):
+    issues = []
+    for term in terms:
+        word = term["source"]
+        pattern = re.compile(r"(?<!\w)" + re.escape(word) + r"(?!\w)", re.I)
+        originals = Counter(pattern.findall(source))
+        if not originals:
+            continue
+        if term.get("locked"):
+            # Preserve the source spellings, including their multiplicity. A
+            # different case in the target can be an unrelated word (Pro/pro).
+            translated = Counter(pattern.findall(target))
+            if any(translated[form] != n for form, n in originals.items()):
+                issues.append(("locked-term", "blocker", f"Preserve {word!r} exactly"))
+        for bad in term.get("forbidden", {}).get(locale, []):
+            if re.search(r"(?<!\w)" + re.escape(bad) + r"(?!\w)", target, re.I):
+                issues.append(("forbidden-term", "blocker", f"{bad!r} conflicts with {term['id']}"))
+        good = term.get("approved", {}).get(locale)
+        if good and good.casefold() not in target.casefold():
+            issues.append(("terminology", "warning", f"Check {term['id']} against {good!r}, including inflection"))
+    return issues
+
+
+def evaluate(item, value):
+    """The same checks run on shipped strings and on proposed values."""
+    source = item["source"]
+    if not value or checks.blank(value):
+        return [("empty", "blocker", "Empty value")]
+    plural = "plural" in item["variant"][::2]
+    issues = checks.check(source, value, item["profile"], plural=plural, source_locale=item["source_profile"],
+                          plural_other=item["plural_siblings"].get("other", source),
+                          source_substitutions=item["source_substitutions"],
+                          target_substitutions=item["target_substitutions"], plural_arg_num=item["arg_num"])
+    if plural and (item["value_type"] or item["arg_num"]):
+        issues.extend(checks.check_variant(value, item["value_type"], item["arg_num"],
+                                          other=item["plural_siblings"].get("other")))
+    issues.extend(terminology(item["terms"], source, value, item["profile"]))
+    if (item["locale"] != item["source_locale"] and value == source and any(c.isalpha() for c in value)
+            and not any(t.get("locked") and source == t["source"] for t in item["terms"])):
+        issues.append(("identical", "warning", "Same as source. Verify this is intentional."))
+    return issues
+
+
+def discover(root):
+    def failed(error):
+        raise error
+
+    for folder, dirs, names in os.walk(root, onerror=failed):
+        base = Path(folder)
+        dirs[:] = sorted(d for d in dirs if d not in SKIP and not d.endswith((".app", ".framework", ".bundle")))
+        for d in dirs:
+            require(not (base / d).is_symlink() or not d.endswith(".lproj"), f"Linked locale: {d}")
+        for name in sorted(names):
+            path = base / name
+            if path.suffix in (".strings", ".stringsdict", ".xcstrings"):
+                yield path.relative_to(root).as_posix()
+
+
+def variant_map(source, target, locale):
+    """Match target plural categories against source siblings or their other branch."""
+    result = {}
+    groups = defaultdict(set)
+    problems = []
+    # Xcode can add device or plural selectors in a single target language.
+    # A plain source feeds all those branches, never a substitution definition.
+    paths = source.keys() | target.keys()
+    if any(path[:1] == ("device",) for path in target):
+        # Without a device fallback Xcode emits only the device-specific table.
+        paths.add(("device", "other"))
+    expanded = {p[:n] for p in target for n in range(0, len(p), 2)
+                if p[n] in ("device", "plural") and p[:n] in source}
+
+    def fallback(path):
+        while path:
+            if path in source:
+                return source[path]
+            if path[-2] == "substitution":
+                return None
+            if path[:-1] + ("other",) in source:
+                return source[path[:-1] + ("other",)]
+            path = path[:-2]
+        return source.get(())
+
+    for path in sorted(paths - expanded):
+        if path[-2:-1] == ("plural",):
+            groups[path[:-1]].add(path[-1])
+        else:
+            result[path] = fallback(path)
+    for prefix, categories in groups.items():
+        required = checks.required(locale)
+        for category in required | categories:
+            branch = prefix + (category,)
+            if category not in required and branch not in target:
+                continue
+            result[branch] = fallback(branch)
+        if locale in ("fr-FR", "pt-BR", "es-ES") and prefix + ("many",) not in target:
+            problems.append(("million", "warning", "Check million and compact-number coverage for this count domain"))
+    return result, problems
+
+
+def issue(category, severity, reason):
+    return dict(category=category, severity=severity, reason=reason)
+
+
+def legacy_variants(source, target, region):
+    """Align a plain string with a single plural that supplies the entire message."""
+    to_plural = source.keys() == {()}
+    plural = target if to_plural else source
+    wrapper = plural[()].value
+    match = re.fullmatch(r"%(?:1\$)?#@([\w.-]+)@", wrapper)
+    if not match:
+        raise ValueError("Mixed legacy tables need a single count-only wrapper")
+    other = ("substitution", match[1], "plural", "other")
+    if to_plural:
+        count = checks.single_count_type(source[()].value)
+        if not count:
+            raise ValueError("Cannot bind the source to one numeric argument")
+        # The wrapper carries no copy. Keep it intact and edit just the forms.
+        original = {other: replace(source[()], value_type=count, arg_num=1)}
+        return variant_map(original, {p: v for p, v in target.items() if p}, region)
+    leaf = source[other]
+    if checks.single_count_type(leaf.value) != leaf.value_type:
+        raise ValueError("Source plural fallback does not establish a displayed count")
+    return {(): replace(leaf, value_type=None, arg_num=None)}, []
+
+
+class Inventory:
+    """One read-only snapshot, optionally including proposed bytes for preflight."""
+
+    def __init__(self, root, options, overlay=None):
+        self.root, self.options = root, options
+        self.cfg = settings(root)
+        self.docs, self.files, self.errors, self.rows = {}, {}, [], []
+        self.evidence = {}
+        self.overrides = {}
+        self.skipped = 0
+        self.rules, self.checked_sources = {}, set()
+        overlay = overlay or {}
+        languages, sources = set(), set()
+        tables = defaultdict(dict)
+        for name in sorted(set(discover(root)) | set(overlay)):
+            path = safe_path(root, name)
+            raw = overlay[name] if name in overlay else path.read_bytes()
+            self.files[name] = digest(raw)
+            try:
+                doc = apple.parse(Path(name), raw)
+            except ValueError as exc:
+                self.error(name, "parse", str(exc))
+                continue
+            self.docs[name] = doc
+            if doc.source_language:
+                sources.add(doc.source_language)
+                languages.update(i[0] for i in doc.entries)
+            else:
+                languages.add(doc.locale)
+                parent, tail = name.split(doc.locale + ".lproj/", 1)
+                stem, extension = tail.rsplit(".", 1)
+                tables[parent, stem][doc.locale, extension] = name
+        require(self.files, "No supported Apple localization resources under this root")
+        configured = self.cfg.get("source")
+        if configured and options["source"]:
+            require(configured == options["source"], "Requested source conflicts with project configuration")
+        src = options["source"] or configured or (next(iter(sources)) if len(sources) == 1 else None)
+        if not src and not self.docs:
+            self.source, self.targets = None, []
+            return
+        require(src and not sources - {src}, f"Set one unambiguous --source. Catalog sources: {sorted(sources)}")
+        self.source = tag(src)
+        self.source_profile = profile(src, self.cfg.get("regions", {}))
+        targets = options["target"] or self.cfg.get("targets") or sorted(languages - {src})
+        if options["mode"] == "ux-review":
+            targets = [src]
+        else:
+            require(targets and src not in targets, "Specify at least one target distinct from source")
+        self.targets = sorted({tag(t) for t in targets})
+        require(len({t.casefold() for t in self.targets}) == len(targets), "Duplicate target locale")
+        self.exceptions = {(e["file"], e["locale"], e["key"], e["check"]): e["reason"]
+                           for e in self.cfg.get("exceptions", [])}
+        for name, doc in self.docs.items():
+            if doc.source_language:
+                grouped = self.index(doc)
+                for locale in self.targets:
+                    self.table(name, name, grouped[src], grouped[locale], locale)
+        for (parent, stem), paths in tables.items():
+            self.legacy_table(parent, stem, paths)
+        known = {r["key"] for r in self.rows} | {e["key"] for e in self.errors if "key" in e}
+        for key in set(options["key"]) - known:
+            self.error("", "unknown-key", f"No in-scope unit for {key}")
+        if not self.rows and not self.errors:
+            self.error("", "empty-inventory", "No in-scope units")
+
+    def legacy_table(self, parent, stem, paths):
+        """A logical Apple table can split its keys differently in each language."""
+        src = self.source
+        tables = {(lang, ext): self.index(self.docs[name])[lang]
+                  for (lang, ext), name in paths.items() if lang == src or lang in self.targets}
+        if not tables or (self.options["key"] and
+                          not any(entries.keys() & set(self.options["key"]) for entries in tables.values())):
+            return
+        if not any(lang == src for lang, _ in paths):
+            ext = next(iter(paths))[1]
+            self.error(f"{parent}{src}.lproj/{stem}.{ext}", "missing-source", "No source table for this group")
+            return
+        # Foundation prefers a plural dictionary when a plain fallback for
+        # the same key is also present. The caller must work with both.
+        for lang in {src, *self.targets}:
+            plain, plural = tables.get((lang, "strings"), {}), tables.get((lang, "stringsdict"), {})
+            for key in plain.keys() & plural.keys():
+                wrapper = plural[key][()].value
+                reason = f'{paths[lang, "stringsdict"]} takes precedence over this plain fallback'
+                flag = ("fallback", "warning", reason)
+                if re.fullmatch(r"%(?:1\$)?#@[\w.-]+@", wrapper):
+                    count = next(leaf.value_type for p, leaf in plural[key].items() if p)
+                    if checks.single_count_type(plain[key][()].value) != count:
+                        flag = ("metadata", "blocker", f"{reason}. Verify the shared %{count} argument")
+                self.overrides[paths[lang, "strings"], key] = flag
+        for locale in self.targets:
+            for ext, alt in (("strings", "stringsdict"), ("stringsdict", "strings")):
+                original = tables.get((src, ext), {})
+                translated = tables.get((locale, ext), {})
+                other_source = tables.get((src, alt), {})
+                other_target = tables.get((locale, alt), {})
+                # Prefer exact file matches. Only cross extensions for a key
+                # present in exactly one file on each side.
+                outgoing = (original.keys() & other_target.keys()) - translated.keys() - other_source.keys()
+                incoming = (translated.keys() & other_source.keys()) - original.keys() - other_target.keys()
+                if outgoing:
+                    self.table(paths[src, ext], paths[locale, alt], {k: original[k] for k in outgoing},
+                               {k: other_target[k] for k in outgoing}, locale)
+                    original = {k: v for k, v in original.items() if k not in outgoing}
+                if incoming:
+                    translated = {k: v for k, v in translated.items() if k not in incoming}
+                if not original and not translated:
+                    continue
+                dest = f"{parent}{locale}.lproj/{stem}.{ext}"
+                if dest not in self.files:
+                    safe_path(self.root, dest)
+                    self.files[dest] = None
+                elif dest not in self.docs:
+                    continue  # a parse error already blocks this table
+                origin = paths.get((src, ext)) or paths[src, alt]
+                self.table(origin, dest, original, translated, locale)
+
+    @staticmethod
+    def index(doc):
+        result = defaultdict(lambda: defaultdict(dict))
+        for (locale, key, variant), leaf in doc.entries.items():
+            result[locale][key][variant] = leaf
+        return result
+
+    def error(self, path, category, reason, **details):
+        self.errors.append(dict(finding_id=digest([path, category, reason])[:24], file=path,
+                                status="blocked", **issue(category, "blocker", reason), **details))
+
+    def rule_hash(self, locale):
+        if locale not in self.rules:
+            files = [f for sub in ("scripts", "references", "skills", "agents")
+                     for f in (PLUGIN / sub).rglob("*") if f.suffix in (".md", ".py")
+                     and (f.parent.name != "locales" or f.stem in (self.source_profile, locale))]
+            self.rules[locale] = digest({str(f.relative_to(PLUGIN)): digest(f.read_bytes()) for f in files})
+        return self.rules[locale]
+
+    def context(self, key, name):
+        contexts = self.cfg.get("context", {})
+        common, local = contexts.get(key, {}), contexts.get(name + "#" + key, {})
+        hashes = {}
+        for facts in (common, local):
+            require(isinstance(facts, dict) and isinstance(facts.get("evidence", []), list), f"Invalid context for {key}")
+            require(facts.get("risk", "routine") in ("routine", "high"), f"Invalid risk for {key}")
+            for file in facts.get("evidence", []):
+                require(isinstance(file, str) and not Path(file).is_absolute(), "Expected project-relative evidence")
+                if file not in self.evidence:
+                    self.evidence[file] = digest(safe_path(self.root, file).read_bytes())
+                hashes[file] = self.evidence[file]
+        info = common | local
+        if hashes:
+            info["evidence"] = list(hashes)
+        if common.get("risk") == "high":
+            info["risk"] = "high"
+        if all(isinstance(facts.get("variables"), dict) for facts in (common, local)):
+            info["variables"] = common["variables"] | local["variables"]
+        return info, hashes
+
+    def check_source(self, origin, key, source, context):
+        """Check source-only forms too, even when no destination locale uses them."""
+        def problem(path, category, reason, **extra):
+            leaf = source.get(path)
+            self.error(origin, category, f"{key} {path}: {reason}", key=key, locale=self.source,
+                       variant=path, context=context, source=leaf.value if leaf else None,
+                       current=None, proposed=None, **extra)
+
+        if any(p[:1] == ("device",) for p in source) and ("device", "other") not in source:
+            problem(("device", "other"), "source-device", "Missing device fallback")
+        groups = {path[:-1] for path in source if path[-2:-1] == ("plural",)}
+        references = {}
+        for prefix in groups:
+            missing = checks.required(self.source_profile) - {p[-1] for p in source if p[:-1] == prefix}
+            if missing:
+                problem(prefix, "source-plural", f"missing {sorted(missing)}", missing=sorted(missing))
+            siblings = [source[p] for p in sorted(source, key=lambda p: p[-1:] != ("other",)) if p[:-1] == prefix]
+            references[prefix] = next((leaf for leaf in siblings if checks.numeric_arguments(leaf.value)), None)
+        for path, leaf in source.items():
+            if path[-2:-1] != ("plural",):
+                continue
+            other = references[path[:-1]]
+            findings = checks.check(leaf.value, leaf.value, self.source_profile, plural=True)
+            if checks.blank(leaf.value):
+                findings.append(("source-empty", "blocker", "Empty source form"))
+            if leaf.value_type or leaf.arg_num:
+                findings.extend(checks.check_variant(leaf.value, leaf.value_type, leaf.arg_num,
+                                                     other=other.value if other else None))
+            if other and leaf != other:
+                findings.extend(checks.check_plural_source(leaf.value, other.value, leaf.arg_num))
+            for category, severity, reason in findings:
+                if severity == "blocker":
+                    problem(path, category, reason)
+
+    def table(self, origin, dest, original, translated, locale):
+        region = profile(locale, self.cfg.get("regions", {}))
+        policy = digest([self.rule_hash(region), self.cfg.get("style"), self.cfg.get("glossary"), self.exceptions_for(dest, locale)])
+        for key in sorted(original.keys() | translated.keys()):
+            if self.options["key"] and key not in self.options["key"]:
+                continue
+            source, current = original.get(key, {}), translated.get(key, {})
+            protected = any(not leaf.translatable or leaf.stale for leaf in source.values())
+            if protected:
+                self.skipped += 1
+                if not current:
+                    continue
+            context, evidence = self.context(key, origin)
+            if (origin, key) not in self.checked_sources:
+                self.check_source(origin, key, source, context)
+                self.checked_sources.add((origin, key))
+            terms = [t for t in self.cfg.get("glossary", []) if key not in t.get("exceptions", [])]
+            mixed = bool(source and current and origin.endswith(".stringsdict") != dest.endswith(".stringsdict"))
+            if mixed:
+                try:
+                    variants, problems = legacy_variants(source, current, region)
+                except ValueError as exc:
+                    self.error(dest, "mixed-table", f"{key}: {exc}", key=key, locale=locale, context=context,
+                               source=source[()].value, current=current[()].value, proposed=None, variant=())
+                    continue
+            else:
+                variants, problems = variant_map(source, current, region)
+            # The wrapper and its inflected nouns are read as one sentence.
+            substitution_forms = [[p, asdict(branch)] for table in (source, current)
+                                  for p, branch in sorted(table.items()) if p[:1] == ("substitution",)]
+            for variant, leaf in sorted(variants.items()):
+                target = current.get(variant)
+                siblings = {p[-1]: v.value for p, v in source.items() if p and (mixed or p[:-1] == variant[:-1])} \
+                    if mixed or variant[-2:-1] == ("plural",) else {}
+                bindings = leaf.substitution_args if leaf else None
+                substitution = variant[:1] == ("substitution",)
+                wrapper = source.get(()) if substitution and not mixed else None
+                localized_wrapper = current.get(()) if substitution else None
+                row = dict(file=dest, source_file=origin, key=key, variant=variant, locale=locale,
+                           profile=region, source_locale=self.source, source_profile=self.source_profile,
+                           source=leaf.value if leaf else None, current=target.value if target else None,
+                           comment=leaf.comment if leaf else None, state=target.state if target else None,
+                           implicit=bool(leaf and leaf.implicit), value_type=leaf.value_type if leaf else None,
+                           arg_num=leaf.arg_num if leaf else None, context=context,
+                           plural_siblings=siblings, source_substitutions=bindings,
+                           source_wrapper=wrapper.value if wrapper else None,
+                           current_wrapper=localized_wrapper.value if localized_wrapper else None,
+                           target_substitutions=target.substitution_args if target else bindings,
+                           terms=[t for t in terms if leaf and t["source"].casefold() in leaf.value.casefold()])
+                if protected:
+                    row["protected"] = True
+                overrides = [self.overrides[path, key] for path in dict.fromkeys((origin, dest))
+                             if (path, key) in self.overrides]
+                row["id"] = unit_id(dest, key, locale, variant)
+                row["fingerprint"] = digest([row, policy, evidence, asdict(leaf) if leaf else None,
+                                             asdict(target) if target else None, substitution_forms if not variant else None,
+                                             overrides])
+                flags = list(overrides)
+                if not leaf:
+                    flags.append(("extra", "blocker", "No matching source key or variation"))
+                elif checks.blank(leaf.value):
+                    flags.append(("source-empty", "blocker", "The source has no usable text"))
+                else:
+                    if target is None:
+                        flags.append(("missing", "blocker", "Missing target key or required variant"))
+                        doc = self.docs.get(dest)
+                        if ((doc and not doc.supports_insertion(key, variant)) or
+                                (not doc and dest.endswith(".stringsdict"))):
+                            if (dest, locale, key, "missing") not in self.exceptions:
+                                flags.append(("native-authoring", "blocker", "Create this entry in Xcode and rescan"))
+                        flags.extend(checks.check(leaf.value, leaf.value, self.source_profile,
+                                                  plural="plural" in variant, source_locale=self.source_profile,
+                                                  source_substitutions=bindings, target_substitutions=bindings))
+                    else:
+                        if (target.value_type, target.arg_num) != (leaf.value_type, leaf.arg_num):
+                            flags.append(("metadata", "blocker", "Substitution type or index changed"))
+                        flags.extend(evaluate(row, target.value))
+                        if target.state and target.state != "translated":
+                            flags.append(("state", "warning", f"Check Xcode translation state {target.state}"))
+                flags.extend(problems)
+                problems = []
+                row["checks"] = [issue(*f) for f in flags if (dest, locale, key, f[0]) not in self.exceptions
+                                 and not (protected and f[0] == "identical")]
+                if (not leaf or not target) and not any(f["severity"] == "blocker" for f in row["checks"]):
+                    self.skipped += 1
+                    continue
+                self.rows.append(row)
+
+    def exceptions_for(self, file, locale):
+        return [e for e in self.cfg.get("exceptions", []) if e["file"] == file and e["locale"] == locale]

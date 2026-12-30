@@ -1,6 +1,6 @@
 # Claude Code and Codex compatibility
 
-All nine plugins share their workflow instructions between Claude Code and
+All ten plugins share their workflow instructions between Claude Code and
 Codex. Install whole plugins: skills use references, scripts and agent roles
 elsewhere in their own package. See the [installation guide](../README.md#installation)
 and [runtime conventions](runtime.md).
@@ -55,12 +55,13 @@ evidence from representative evaluations before becoming a kit default.
 | ios-comprehensive-review | 6 | Replace automatic shell expansion with explicit context checks; parse arguments separately; dispatch within host capacity; adapt role loading and waits; preserve unverified findings. |
 | ios-quick-review | 1 | Resolve the intended diff, trace relevant callers, and preserve the source evidence and limitations for each reported finding. |
 | memory-bank | 5 | Resolve shared verification guidance; replace OS-based tool assumptions with capability checks; preserve discovery and verification gates. |
+| mobile-localization | 6 | One lead manages review batches and writes only approved translations. Full audits and high-impact decisions require independent reviewers. |
 | multi-agent-debate | 1 | Dispatch fresh workers with the same decision and evidence. Collect independent openings before sharing responses. Route a material dispute only to relevant participants. Disclose missing independence or coverage. |
 | root-cause-analysis | 1 | Resolve investigation templates; adapt search and delegation; create report directories when the write tool requires it. |
 | scratchpad | 1 | Resolve templates and hidden-file discovery; retain existing file and status transitions. |
 
-The root and all nine plugin READMEs provide both installation routes and
-invocation syntax. All 11 named agent roles state how their restrictions apply in each host.
+The root and all ten plugin READMEs provide both installation routes and
+invocation syntax. All 16 named agent roles state how their restrictions apply in each host.
 
 ## Reproducible checks
 
@@ -74,6 +75,7 @@ python3 scripts/check_compatibility.py
 python3 scripts/test_compatibility.py
 python3 scripts/test_codex_smoke.py
 python3 scripts/test_packaging.py
+python3 -B -m unittest discover -s scripts/mobile-localization
 bash scripts/design-first/test-checks.sh
 python3 -B -m unittest discover -s scripts -p 'test_humanizer_*.py'
 bash .dev/appstore-guideline-auditor/selftest.sh
@@ -98,6 +100,9 @@ git diff --check
   auditor validation and project preservation, review extraction from existing
   Git history, unverified/confirmed review findings, and exact Humanizer
   selected-byte export. It creates no commits.
+- [Mobile Localization tests](../scripts/mobile-localization/) cover Apple resource parsing,
+  numeric and plural arguments, review state, reports and selected writes.
+  Native checks use Xcode and Foundation when available on macOS.
 - `test_humanizer_stages.py` checks the bounded local keeper: source/selected
   bytes, review gates, actual adverse evidence versus literal quotations,
   format-only repair, counters, corruption and intact-run export recovery.
@@ -149,6 +154,13 @@ To exercise the auditor's camera rule, audit two single-target apps offline, bot
 The [validation guide](humanizer-validation/README.md) describes the coverage
 and limits of the synthetic fixtures. Verify loading, writing quality and
 reviewer consistency separately in each host.
+
+### Mobile Localization checks
+
+Follow the [verification guide](mobile-localization/README.md#reproduce-the-checks)
+to test installation in a temporary Codex profile, resume a 20,000-unit run
+and assess translations with independent workers. Verify native skill routing
+and review handoffs in each host separately.
 
 ### Multi-Agent Debate checks
 
